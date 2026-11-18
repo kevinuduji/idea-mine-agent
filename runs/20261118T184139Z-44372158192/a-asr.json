@@ -1,0 +1,98 @@
+{
+  "env": {
+    "label": "a",
+    "cpus": 2,
+    "mode": "asr",
+    "started_utc": "2026-11-18T18:41:27Z"
+  },
+  "results": [
+    {
+      "name": "page_captions:v1",
+      "data": {
+        "available": true,
+        "lang": "eng-US",
+        "source": "MT",
+        "format": "webvtt",
+        "status": 200,
+        "cues": 4,
+        "words": 36,
+        "sample": "In case nobody told you this today, whether you like it or not, you're eventually going to have to accept the fact that you're going to beco"
+      },
+      "ok": true,
+      "seconds": 0.74
+    },
+    {
+      "name": "page_captions:v2",
+      "data": {
+        "available": true,
+        "lang": "eng-US",
+        "source": "ASR",
+        "format": "webvtt",
+        "status": 200,
+        "cues": 29,
+        "words": 222,
+        "sample": "You need to run a really strict program with yourself. And I'm talking killer, okay? You need to be a psycho. You need to go absolutely fera"
+      },
+      "ok": true,
+      "seconds": 0.59
+    },
+    {
+      "name": "page_captions:v3",
+      "data": {
+        "available": true,
+        "lang": "eng-US",
+        "source": "ASR",
+        "format": "webvtt",
+        "status": 200,
+        "cues": 39,
+        "words": 335,
+        "sample": "I'm going to make you a better learner I'm going to teach you the skill of learning because it's something I didn't realize for the longest "
+      },
+      "ok": true,
+      "seconds": 0.48
+    },
+    {
+      "name": "ytdlp_download:worst",
+      "data": {
+        "bytes": 10618380,
+        "ext": ".mp4",
+        "format_id": "download",
+        "height": null,
+        "path": "/tmp/probe-media/7667696605880995102.mp4",
+        "duration": 93
+      },
+      "ok": true,
+      "seconds": 6.21
+    },
+    {
+      "name": "whisper:small",
+      "data": {
+        "model": "small",
+        "load_s": 7.9,
+        "transcribe_s": 19.9,
+        "audio_s": 93.3,
+        "realtime_factor": 0.21,
+        "words": 223,
+        "sample": "You need to run a really strict program with yourself and I'm talking killer, okay? You need to be a psycho You need to go absolutely Fear a",
+        "similarity_to_tiktok_captions": 0.971
+      },
+      "ok": true,
+      "seconds": 27.92
+    },
+    {
+      "name": "whisper:base",
+      "data": {
+        "model": "base",
+        "load_s": 2.9,
+        "transcribe_s": 7.1,
+        "audio_s": 93.3,
+        "realtime_factor": 0.08,
+        "words": 223,
+        "sample": "You need to run a really strict program with yourself, and I'm talking killer, okay? You need to be a psycho You need to go absolutely Fear ",
+        "similarity_to_tiktok_captions": 0.962
+      },
+      "ok": true,
+      "seconds": 9.97
+    }
+  ]
+}
