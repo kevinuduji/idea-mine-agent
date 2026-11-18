@@ -5,8 +5,9 @@
   python -m scout.run --mode dry-run --handle H --url U   no Supabase; writes out/report.json + thumbnails
   python -m scout.run --mode import                    load seed/transcripts_db.json, then a normal run
 
-On GitHub, pushing scout/run.txt starts a run: its first line is the mode (run | dry-run | import),
-any later lines that are URLs get collected.
+On GitHub, pushing scout/run.txt starts a run: its first line is the mode (run | dry-run | import |
+flags), any later lines that are URLs get collected. Candidate flags run after every collection
+(scout/flags.py); "flags" skips collection and only computes them.
 """
 import argparse
 import json
@@ -384,9 +385,25 @@ def dry_run(handles, urls, out_dir, per_creator=2):
     return 0
 
 
+def resolve_mode(trigger, mode=None, urls=(), handles=()):
+    """(mode, urls, handles) for this run. Pushes read scout/run.txt; the Actions tab passes inputs."""
+    urls, handles = list(urls), list(handles)
+    run_file = Path("scout/run.txt")
+    if trigger == "push" and run_file.exists():
+        lines = [ln.strip() for ln in run_file.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+        if lines and not lines[0].startswith(("http", "@")):
+            mode = mode or lines[0].split()[0]
+        urls += [ln for ln in lines if ln.startswith("http")]
+        handles += [ln.lstrip("@") for ln in lines if ln.startswith("@")]
+    if trigger == "workflow_dispatch":
+        mode = mode or os.environ.get("INPUT_MODE") or None
+        urls += os.environ.get("INPUT_URLS", "").split()
+    return mode or "run", urls, handles
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["run", "dry-run", "import"])
+    ap.add_argument("--mode", choices=["run", "dry-run", "import", "flags"])
     ap.add_argument("--url", nargs="*", default=[])
     ap.add_argument("--handle", nargs="*", default=[])
     ap.add_argument("--seed", default="seed/transcripts_db.json")
@@ -394,19 +411,11 @@ def main(argv=None):
     ap.add_argument("--out", default="out")
     args = ap.parse_args(argv)
 
-    mode, urls, handles = args.mode, list(args.url), list(args.handle)
-    run_file = Path("scout/run.txt")
-    if args.trigger == "push" and run_file.exists():
-        lines = [ln.strip() for ln in run_file.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
-        if lines and not lines[0].startswith(("http", "@")):
-            mode = mode or lines[0].split()[0]
-        urls += [ln for ln in lines if ln.startswith("http")]
-        handles += [ln.lstrip("@") for ln in lines if ln.startswith("@")]
-    if args.trigger == "workflow_dispatch":
-        mode = mode or os.environ.get("INPUT_MODE") or None
-        urls += os.environ.get("INPUT_URLS", "").split()
-    mode = mode or "run"
+    mode, urls, handles = resolve_mode(args.trigger, args.mode, args.url, args.handle)
     log(f"scout: mode={mode} trigger={args.trigger} urls={len(urls)}")
+    if mode == "flags":
+        log("flags-only run: skipping collection")
+        return 0
 
     if mode == "dry-run":
         return dry_run(handles or ([] if urls else ["6ixncxrlo"]), urls, args.out)
