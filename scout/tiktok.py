@@ -30,6 +30,8 @@ _session.headers.update(HEADERS)
 
 # TikTok statusCodes that mean the video is gone for good (removed, private, unavailable).
 GONE_CODES = {10204, 10216, 10222, 10231}
+# Profile statusCodes for an account that does not exist (renamed or deleted).
+MISSING_ACCOUNT_CODES = {10202, 10221}
 
 
 class TikTokError(RuntimeError):
@@ -214,7 +216,10 @@ def profile_stats(handle):
     info = ud.get("userInfo") or {}
     user, st, st2 = info.get("user") or {}, info.get("stats") or {}, info.get("statsV2") or {}
     if not user:
-        raise TikTokError(f"@{handle}: profile unavailable (statusCode {ud.get('statusCode')})")
+        code = ud.get("statusCode")
+        if code in MISSING_ACCOUNT_CODES:
+            raise TikTokGone(f"@{handle}: account not found (renamed or deleted, statusCode {code})")
+        raise TikTokError(f"@{handle}: profile unavailable (statusCode {code})")
 
     def stat(key):
         v = _num(st2.get(key))
@@ -225,16 +230,25 @@ def profile_stats(handle):
             "video_count": stat("videoCount")}
 
 
-def list_profile(handle, limit):
-    """Latest posts for a creator with their current counts (no downloads)."""
+def list_profile(handle, limit, sec_uid=None):
+    """Latest posts for a creator with their current counts (no downloads).
+
+    If yt-dlp cannot read the profile page, the secUid from profile_stats() lets it go
+    straight to the listing API ("tiktokuser:<secUid>").
+    """
     import yt_dlp
     opts = {"quiet": True, "no_warnings": True, "extract_flat": "in_playlist", "playlistend": limit}
 
-    def go():
+    def go(target):
         with yt_dlp.YoutubeDL(opts) as ydl:
-            return ydl.extract_info(f"https://www.tiktok.com/@{handle}", download=False)
+            return ydl.extract_info(target, download=False)
 
-    info = with_backoff(go)
+    try:
+        info = with_backoff(lambda: go(f"https://www.tiktok.com/@{handle}"), tries=2)
+    except Exception:
+        if not sec_uid:
+            raise
+        info = with_backoff(lambda: go(f"tiktokuser:{sec_uid}"), tries=2)
     out = []
     for e in info.get("entries") or []:
         vid = str(e.get("id") or "")

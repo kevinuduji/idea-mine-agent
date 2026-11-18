@@ -199,12 +199,14 @@ class Scout:
         for q in self.db.rpc("claim_queue", p_kind="profile", p_limit=500) or []:
             handle = q["url"].rstrip("/").rsplit("@", 1)[-1]
             try:
-                entries = tiktok.list_profile(handle, config.LIST_LIMIT)
                 try:
                     stats = tiktok.profile_stats(handle)
+                except tiktok.TikTokGone:
+                    raise
                 except Exception as e:  # noqa: BLE001
                     stats = None
                     log(f"   @{handle} stats failed: {str(e)[:100]}")
+                entries = tiktok.list_profile(handle, config.LIST_LIMIT, (stats or {}).get("sec_uid"))
                 self.save_creator(handle, entries, stats)
                 self.save_listing(entries, (stats or {}).get("followers"))
                 self._creators_checked.add(handle)
@@ -216,6 +218,13 @@ class Scout:
                 self.stats["profiles"] += 1
                 self.stats["listed"] += len(entries)
                 log(f"@{handle}: {len(entries)} listed, {n} queued")
+            except tiktok.TikTokGone as e:
+                # Renamed or deleted: pause the watchlist entry so it stops failing every day.
+                self.stats["source_errors"] += 1
+                self.fail(q, e, permanent=True)
+                self.db.update("watchlist", {"kind": "creator", "value": handle},
+                               {"active": False, "notes": f"paused {now()[:10]}: {e}. Check the handle."})
+                log(f"{e}; paused on the watchlist")
             except Exception as e:  # noqa: BLE001
                 self.stats["source_errors"] += 1
                 self.fail(q, e)
