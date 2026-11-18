@@ -1,0 +1,404 @@
+"""Scout run: watchlist -> scrape_queue -> videos (metadata, transcript, thumbnail) in Supabase.
+
+  python -m scout.run                                  daily run (what the cron does)
+  python -m scout.run --url URL [URL ...]              collect specific videos now
+  python -m scout.run --mode dry-run --handle H --url U   no Supabase; writes out/report.json + thumbnails
+  python -m scout.run --mode import                    load seed/transcripts_db.json, then a normal run
+
+On GitHub, pushing scout/run.txt starts a run: its first line is the mode (run | dry-run | import),
+any later lines that are URLs get collected.
+"""
+import argparse
+import json
+import os
+import random
+import statistics
+import sys
+import tempfile
+import time
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from . import config, tiktok
+from .supa import Supabase
+from .transcribe import NoSpeech, breakdown, full_text, transcribe_media
+
+META_KEYS = ("id", "url", "creator", "title", "posted_at", "duration_s",
+             "views", "likes", "comments", "shares", "saves")
+METRIC_KEYS = ("views", "likes", "comments", "shares", "saves")
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def median_views(entries):
+    """Creator median over posts old enough to have settled; falls back to every listed post."""
+    cutoff = datetime.now(timezone.utc) - timedelta(days=config.MEDIAN_MIN_AGE_DAYS)
+    counted = [e for e in entries if e.get("views") is not None]
+    settled = [e["views"] for e in counted
+               if e.get("posted_at") and datetime.fromisoformat(e["posted_at"]) <= cutoff]
+    pool = settled if len(settled) >= 5 else [e["views"] for e in counted]
+    return (int(statistics.median(pool)), len(pool)) if pool else (None, 0)
+
+
+def collect_video(url, workdir, need_transcript=True):
+    """Metadata, transcript and thumbnail for one post. Store-agnostic so dry runs share it."""
+    item, _ = tiktok.fetch_video(url)
+    row, cover_url, subtitle_infos = tiktok.parse_item(item)
+    thumb, media = None, None
+    try:
+        if cover_url:
+            try:
+                thumb = tiktok.thumbnail_from_url(cover_url)
+            except Exception as e:  # noqa: BLE001
+                log(f"   cover failed ({str(e)[:80]}); using a frame instead")
+        if need_transcript:
+            segs, _ = tiktok.fetch_captions(subtitle_infos)
+            source = "tiktok_captions" if segs else "none"
+            if not segs and not row["is_photo"]:
+                media = tiktok.download_media(row["url"], workdir)
+                try:
+                    segs, source = transcribe_media(media), "whisper"
+                except NoSpeech:
+                    segs, source = [], "none"
+            segs = segs or []
+            row.update({
+                "segments": segs,
+                "transcript": full_text(segs),
+                "transcript_source": source,
+                "no_speech": not segs,
+                "breakdown": breakdown(segs, row["duration_s"]) if segs else None,
+            })
+        if thumb is None and not row["is_photo"]:
+            media = media or tiktok.download_media(row["url"], workdir)
+            thumb = tiktok.thumbnail_from_media(media)
+    finally:
+        if media is not None:
+            Path(media).unlink(missing_ok=True)  # MP4s are deleted after transcription
+    row["collected_at"] = row["metrics_at"] = now()
+    return row, thumb
+
+
+class Scout:
+    def __init__(self, db, trigger):
+        self.db, self.trigger = db, trigger
+        self.stats = {k: 0 for k in ("profiles", "hashtags", "listed", "queued", "collected", "captions",
+                                     "whisper", "no_speech", "failed", "gone", "source_errors")}
+        self.errors = []
+        self.run_id = None
+        self.t0 = time.time()
+        self._creators_checked = set()
+
+    # ----- bookkeeping -----
+
+    def start(self):
+        rows = self.db.insert("runs", [{"trigger": self.trigger, "github_run_id": os.environ.get("GITHUB_RUN_ID")}],
+                              returning=True)
+        self.run_id = rows[0]["id"]
+        stale = self.db.rpc("requeue_stale")
+        if stale:
+            log(f"requeued {stale} stale jobs")
+
+    def finish(self, status, error=None):
+        self.stats["minutes"] = round((time.time() - self.t0) / 60, 1)
+        self.stats["errors"] = self.errors[:25]
+        if self.run_id:
+            self.db.update("runs", {"id": self.run_id},
+                           {"finished_at": now(), "status": status, "stats": self.stats, "error": error})
+        log(f"run {status}: " + json.dumps({k: v for k, v in self.stats.items() if k != 'errors'}, default=str))
+
+    def usage_ok(self):
+        usage = self.db.rpc("scout_usage") or {}
+        self.stats["usage"] = usage
+        ok = (usage.get("db_bytes") or 0) < config.DB_SOFT_LIMIT and \
+             (usage.get("storage_bytes") or 0) < config.STORAGE_SOFT_LIMIT
+        if not ok:
+            log("! close to the Supabase free-tier limits; skipping new collection this run")
+        return ok
+
+    # ----- queue -----
+
+    def done(self, q):
+        self.db.update("scrape_queue", {"id": q["id"]}, {"status": "handled", "handled_at": now(), "last_error": None})
+
+    def fail(self, q, err, permanent=False):
+        retries = (q.get("retries") or 0) + 1
+        final = permanent or retries >= config.MAX_RETRIES
+        self.db.update("scrape_queue", {"id": q["id"]}, {
+            "status": "failed" if final else "pending", "retries": retries,
+            "last_error": str(err)[:500], "handled_at": now() if final else None})
+        self.errors.append(f"{q['kind']} {q['url']}: {str(err)[:160]}")
+
+    def enqueue(self, urls, source, priority=0):
+        urls = list(dict.fromkeys(u for u in urls if u))
+        if not urls:
+            return 0
+        n = self.db.rpc("enqueue", p_urls=urls, p_kind="video", p_source=source, p_priority=priority,
+                        p_skip_failed=source != "manual") or 0
+        self.stats["queued"] += n
+        return n
+
+    def collected_ids(self, ids):
+        if not ids:
+            return set()
+        rows = self.db.select("videos", select="id", id=f"in.({','.join(ids)})", collected_at="not.is.null")
+        return {r["id"] for r in rows}
+
+    # ----- creators -----
+
+    def save_creator(self, handle, entries, stats=None):
+        med, n = median_views(entries)
+        row = {"handle": handle, "median_views": med, "median_sample": n, "updated_at": now()}
+        if stats:
+            row.update({k: stats.get(k) for k in ("sec_uid", "nickname", "followers", "hearts", "video_count")})
+        self.db.upsert("creators", [row], on_conflict="handle")
+
+    def save_listing(self, entries, followers=None):
+        """Upsert counts for listed posts (never touches transcript columns) and snapshot metrics."""
+        stamp = now()
+        rows = []
+        for e in entries:
+            r = {k: e.get(k) for k in META_KEYS}
+            r.update(platform="tiktok", metrics_at=stamp)
+            if followers is not None:
+                r["creator_followers"] = followers
+            rows.append(r)
+        self.db.upsert("videos", rows, on_conflict="id")
+        self.db.insert("video_metrics", [{"video_id": e["id"], **{k: e.get(k) for k in METRIC_KEYS}} for e in entries])
+
+    def ensure_creator(self, handle):
+        """Creators outside the watchlist still need a median for outlier scores."""
+        if not handle or handle in self._creators_checked:
+            return
+        self._creators_checked.add(handle)
+        rows = self.db.select("creators", select="updated_at", handle=f"eq.{handle}")
+        cutoff = datetime.now(timezone.utc) - timedelta(days=config.CREATOR_REFRESH_DAYS)
+        if rows and rows[0].get("updated_at") and datetime.fromisoformat(rows[0]["updated_at"]) > cutoff:
+            return
+        try:
+            entries = tiktok.list_profile(handle, config.LIST_LIMIT)
+            try:
+                stats = tiktok.profile_stats(handle)
+            except Exception:  # noqa: BLE001
+                stats = None
+            self.save_creator(handle, entries, stats)
+        except Exception as e:  # noqa: BLE001
+            log(f"   median for @{handle} failed: {str(e)[:120]}")
+
+    # ----- handlers -----
+
+    def process_profiles(self):
+        caps = {w["value"]: w.get("max_per_run") for w in
+                self.db.select("watchlist", select="value,max_per_run", kind="eq.creator")}
+        for q in self.db.rpc("claim_queue", p_kind="profile", p_limit=500) or []:
+            handle = q["url"].rstrip("/").rsplit("@", 1)[-1]
+            try:
+                entries = tiktok.list_profile(handle, config.LIST_LIMIT)
+                try:
+                    stats = tiktok.profile_stats(handle)
+                except Exception as e:  # noqa: BLE001
+                    stats = None
+                    log(f"   @{handle} stats failed: {str(e)[:100]}")
+                self.save_creator(handle, entries, stats)
+                self.save_listing(entries, (stats or {}).get("followers"))
+                self._creators_checked.add(handle)
+                have = self.collected_ids([e["id"] for e in entries])
+                fresh = [e["url"] for e in entries if e["id"] not in have][:caps.get(handle) or config.PER_CREATOR]
+                n = self.enqueue(fresh, source="profile")
+                self.db.update("watchlist", {"kind": "creator", "value": handle}, {"last_scouted_at": now()})
+                self.done(q)
+                self.stats["profiles"] += 1
+                self.stats["listed"] += len(entries)
+                log(f"@{handle}: {len(entries)} listed, {n} queued")
+            except Exception as e:  # noqa: BLE001
+                self.stats["source_errors"] += 1
+                self.fail(q, e)
+                log(f"@{handle}: failed {str(e)[:160]}")
+            time.sleep(random.uniform(1, 3))
+
+    def process_hashtags(self):
+        claimed = self.db.rpc("claim_queue", p_kind="hashtag", p_limit=50) or []
+        if not claimed:
+            return
+        caps = {w["value"]: w.get("max_per_run") for w in
+                self.db.select("watchlist", select="value,max_per_run", kind="eq.hashtag")}
+        for q in claimed:
+            tag = q["url"].rstrip("/").rsplit("/", 1)[-1]
+            try:
+                rows = [tiktok.parse_item(it)[0] for it in tiktok.list_hashtag(tag, config.HASHTAG_LIMIT)]
+                self.save_listing(rows)
+                have = self.collected_ids([r["id"] for r in rows])
+                top = sorted((r for r in rows if r["id"] not in have and r.get("views")), key=lambda r: -r["views"])
+                n = self.enqueue([r["url"] for r in top[:caps.get(tag) or config.PER_CREATOR]], source=f"hashtag:{tag}")
+                self.db.update("watchlist", {"kind": "hashtag", "value": tag}, {"last_scouted_at": now()})
+                self.done(q)
+                self.stats["hashtags"] += 1
+                self.stats["listed"] += len(rows)
+                log(f"#{tag}: {len(rows)} listed, {n} queued")
+            except Exception as e:  # noqa: BLE001
+                self.stats["source_errors"] += 1
+                self.fail(q, e)
+                log(f"#{tag}: failed {str(e)[:160]}")
+
+    def process_videos(self):
+        if not self.usage_ok():
+            return False
+        claimed = self.db.rpc("claim_queue", p_kind="video", p_limit=config.MAX_NEW_VIDEOS) or []
+        claimed.sort(key=lambda q: (-(q.get("priority") or 0), q.get("enqueued_at") or ""))
+        ids = [i for i in (tiktok.video_id(q["url"]) for q in claimed) if i]
+        has_transcript = {r["id"] for r in self.db.select(
+            "videos", select="id", id=f"in.({','.join(ids)})", transcript="not.is.null")} if ids else set()
+        with tempfile.TemporaryDirectory() as tmp:
+            for i, q in enumerate(claimed):
+                log(f"[{i + 1}/{len(claimed)}] {q['url']}")
+                try:
+                    known = tiktok.video_id(q["url"]) in has_transcript
+                    row, thumb = collect_video(q["url"], tmp, need_transcript=not known)
+                    if thumb:
+                        row["thumb_path"] = self.db.upload(config.THUMB_BUCKET, f"tiktok/{row['id']}.webp",
+                                                           thumb, "image/webp")
+                    self.db.upsert("videos", [row], on_conflict="id")
+                    self.db.insert("video_metrics", [{"video_id": row["id"], **{k: row[k] for k in METRIC_KEYS}}])
+                    self.ensure_creator(row["creator"])
+                    self.done(q)
+                    self.stats["collected"] += 1
+                    src = row.get("transcript_source", "kept")
+                    key = {"tiktok_captions": "captions", "whisper": "whisper", "none": "no_speech"}.get(src)
+                    if key:
+                        self.stats[key] += 1
+                    log(f"   ok: {row['views']} views, transcript {src}, thumbnail {len(thumb or b'') // 1024} KB")
+                except tiktok.TikTokGone as e:
+                    self.stats["gone"] += 1
+                    self.fail(q, e, permanent=True)
+                    log(f"   gone: {e}")
+                except Exception as e:  # noqa: BLE001
+                    self.stats["failed"] += 1
+                    self.fail(q, e)
+                    log(f"   failed: {str(e)[:200]}")
+                if i < len(claimed) - 1:
+                    time.sleep(random.uniform(*config.SLEEP_RANGE))
+        return True
+
+    def run(self, urls=None):
+        self.start()
+        try:
+            if urls:
+                self.enqueue(urls, source="manual", priority=10)
+            else:
+                log(f"watchlist: {self.db.rpc('enqueue_watchlist') or 0} profiles/hashtags queued")
+                self.process_profiles()
+                self.process_hashtags()
+            within_limits = self.process_videos()
+            self.stats["outliers_updated"] = self.db.rpc("refresh_outliers")
+            clean = within_limits and not self.stats["failed"] and not self.stats["source_errors"]
+            self.finish("ok" if clean else "partial")  # gone (deleted/private) posts alone don't count
+            return 0
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            self.finish("failed", f"{type(e).__name__}: {str(e)[:400]}")
+            return 1
+
+
+def import_seed(db, path):
+    """Load transcripts from the old transcriber SQLite export; Scout fills in metadata + thumbnails later."""
+    data = json.loads(Path(path).read_text())
+    rows = []
+    for r in data:
+        segs = r.get("segments") or []
+        rows.append({
+            "id": r["id"], "platform": "tiktok", "url": tiktok.canonical_url(r["uploader"], r["id"]),
+            "creator": r["uploader"], "title": r.get("title") or "", "views": r.get("views"),
+            "is_mine": r["uploader"].lower() in config.MY_HANDLES,
+            "duration_s": r.get("duration"), "segments": segs, "transcript": full_text(segs),
+            "transcript_source": "whisper", "no_speech": not segs,
+            "breakdown": breakdown(segs, r.get("duration")) if segs else None,
+        })
+    db.upsert("videos", rows, on_conflict="id")
+    queued = db.rpc("enqueue", p_urls=[r["url"] for r in rows], p_kind="video", p_source="import",
+                    p_priority=-1, p_skip_failed=True)
+    return len(rows), queued
+
+
+def dry_run(handles, urls, out_dir, per_creator=2):
+    """Exercise collection end to end without Supabase."""
+    out = Path(out_dir)
+    (out / "thumbs").mkdir(parents=True, exist_ok=True)
+    report = {"started": now(), "profiles": [], "videos": [], "errors": []}
+    urls = list(urls)
+    for h in handles:
+        try:
+            entries = tiktok.list_profile(h, config.LIST_LIMIT)
+            med, n = median_views(entries)
+            report["profiles"].append({"handle": h, "stats": tiktok.profile_stats(h), "listed": len(entries),
+                                       "median_views": med, "median_sample": n, "latest": entries[:3]})
+            urls += [e["url"] for e in entries[:per_creator]]
+        except Exception as e:  # noqa: BLE001
+            report["errors"].append({"profile": h, "error": f"{type(e).__name__}: {str(e)[:300]}"})
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, u in enumerate(urls):
+            t0 = time.time()
+            try:
+                row, thumb = collect_video(u, tmp)
+                if thumb:
+                    (out / "thumbs" / f"{row['id']}.webp").write_bytes(thumb)
+                row.update(seconds=round(time.time() - t0, 1), thumb_bytes=len(thumb or b""))
+                report["videos"].append(row)
+                log(f"{row['id']} @{row['creator']}: {row['views']} views, {row['transcript_source']}, "
+                    f"{(row.get('breakdown') or {}).get('words', 0)} words, thumb {row['thumb_bytes']} B, {row['seconds']}s")
+            except Exception as e:  # noqa: BLE001
+                report["errors"].append({"url": u, "error": f"{type(e).__name__}: {str(e)[:300]}"})
+                log(f"{u}: FAILED {str(e)[:200]}")
+            if i < len(urls) - 1:
+                time.sleep(random.uniform(*config.SLEEP_RANGE))
+    report["finished"] = now()
+    (out / "report.json").write_text(json.dumps(report, indent=2, default=str))
+    log(f"dry run: {len(report['videos'])} videos, {len(report['errors'])} errors -> {out / 'report.json'}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--mode", choices=["run", "dry-run", "import"])
+    ap.add_argument("--url", nargs="*", default=[])
+    ap.add_argument("--handle", nargs="*", default=[])
+    ap.add_argument("--seed", default="seed/transcripts_db.json")
+    ap.add_argument("--trigger", default="local")
+    ap.add_argument("--out", default="out")
+    args = ap.parse_args(argv)
+
+    mode, urls, handles = args.mode, list(args.url), list(args.handle)
+    run_file = Path("scout/run.txt")
+    if args.trigger == "push" and run_file.exists():
+        lines = [ln.strip() for ln in run_file.read_text().splitlines() if ln.strip() and not ln.startswith("#")]
+        if lines and not lines[0].startswith(("http", "@")):
+            mode = mode or lines[0].split()[0]
+        urls += [ln for ln in lines if ln.startswith("http")]
+        handles += [ln.lstrip("@") for ln in lines if ln.startswith("@")]
+    if args.trigger == "workflow_dispatch":
+        mode = mode or os.environ.get("INPUT_MODE") or None
+        urls += os.environ.get("INPUT_URLS", "").split()
+    mode = mode or "run"
+    log(f"scout: mode={mode} trigger={args.trigger} urls={len(urls)}")
+
+    if mode == "dry-run":
+        return dry_run(handles or ([] if urls else ["6ixncxrlo"]), urls, args.out)
+
+    try:
+        db = Supabase(config.SUPABASE_URL, config.SUPABASE_KEY)
+    except Exception as e:  # noqa: BLE001
+        log(f"! {e}")
+        return 2
+    if mode == "import":
+        n, queued = import_seed(db, args.seed)
+        log(f"imported {n} transcripts; {queued} queued for metadata + thumbnails")
+    return Scout(db, args.trigger).run(urls=urls or None)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

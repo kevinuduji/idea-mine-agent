@@ -1,0 +1,8 @@
+yt-dlp[default,curl-cffi]   # unpinned on purpose: TikTok changes often, yt-dlp keeps up
+curl_cffi
+requests
+pillow
+numpy
+av
+faster-whisper>=1.1,<2
+playwright                  # hashtag pages only; Chromium is installed on demand
