@@ -1,0 +1,73 @@
+name: probe-tiktok
+
+# One-off network probe: can GitHub-hosted runners reach TikTok the way Scout needs?
+# Results are committed to the `probe-results` branch (runs/<timestamp>-<run_id>/).
+
+on:
+  push:
+    branches: [main]
+    paths: ["probe/**", ".github/workflows/probe-tiktok.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: probe-tiktok
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [a, b]   # two jobs = two runner VMs, usually two different egress IPs
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: probe/requirements.txt
+      - name: Install
+        run: |
+          pip install -r probe/requirements.txt
+          python -m playwright install --with-deps chromium
+      - name: Probe
+        run: python probe/probe_tiktok.py --label "${{ matrix.label }}" --out probe-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: probe-${{ matrix.label }}
+          path: probe-out/
+          if-no-files-found: warn
+
+  publish:
+    needs: probe
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: probe-*
+          path: /tmp/probe-out
+      - name: Commit results to probe-results branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin probe-results >/dev/null; then
+            git fetch --depth 1 origin probe-results:refs/remotes/origin/probe-results
+            git switch -c probe-results --track origin/probe-results
+          else
+            git switch --orphan probe-results
+          fi
+          dest="runs/$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_RUN_ID}"
+          mkdir -p "$dest"
+          find /tmp/probe-out -type f \( -name '*.json' -o -name '*.md' \) -exec cp {} "$dest"/ \;
+          echo "$dest" > LATEST
+          git add -A
+          git commit -m "probe results ${GITHUB_RUN_ID}" || echo "nothing to commit"
+          git push origin probe-results

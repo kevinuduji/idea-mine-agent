@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+probe-out/
+tmp/
+out/
+*.mp4
+*.m4a
+*.webm
+*.vtt
