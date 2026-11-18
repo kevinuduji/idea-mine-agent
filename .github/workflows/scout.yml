@@ -37,7 +37,7 @@ jobs:
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       WHISPER_MODEL: small
       MAX_NEW_VIDEOS: "40"
-      MY_HANDLES: ${{ vars.MY_HANDLES }}
+      MY_HANDLES: kevin.metronome   # Kevin's own account: these posts get is_mine = true
       INPUT_MODE: ${{ inputs.mode }}
       INPUT_URLS: ${{ inputs.urls }}
       HF_HUB_DISABLE_TELEMETRY: "1"
