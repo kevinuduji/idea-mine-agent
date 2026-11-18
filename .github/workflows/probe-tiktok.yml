@@ -4,6 +4,9 @@ name: probe-tiktok
 # Results are committed to the `probe-results` branch (runs/<timestamp>-<run_id>/).
 
 on:
+  push:   # pushing a change to probe/run.txt starts a run; its first line is the mode
+    branches: [main]
+    paths: ["probe/run.txt"]
   workflow_dispatch:
     inputs:
       mode:
@@ -40,7 +43,10 @@ jobs:
           pip install -r probe/requirements.txt
           python -m playwright install --with-deps chromium
       - name: Probe
-        run: python probe/probe_tiktok.py --label "${{ matrix.label }}" --out probe-out --mode "${{ inputs.mode || 'full' }}"
+        run: |
+          mode="${{ inputs.mode }}"
+          [ -z "$mode" ] && mode=$(head -1 probe/run.txt | tr -d '[:space:]')
+          python probe/probe_tiktok.py --label "${{ matrix.label }}" --out probe-out --mode "${mode:-full}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
