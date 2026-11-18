@@ -1,0 +1,629 @@
+{
+  "env": {
+    "label": "b",
+    "started_utc": "2026-11-18T18:35:12Z",
+    "python": "3.12.16",
+    "yt_dlp": "2026.10.26",
+    "cpus": 2,
+    "runner_os": "ubuntu26",
+    "runner_name": "GitHub Actions 1000004576",
+    "github_run_id": "44371180140",
+    "egress": {
+      "ip": "135.237.164.49",
+      "org": "AS8075 Microsoft Corporation",
+      "city": "Boydton",
+      "region": "Virginia",
+      "country": "US"
+    }
+  },
+  "results": [
+    {
+      "name": "egress_ip",
+      "data": {
+        "ip": "135.237.164.49",
+        "org": "AS8075 Microsoft Corporation",
+        "city": "Boydton",
+        "region": "Virginia",
+        "country": "US"
+      },
+      "ok": true,
+      "seconds": 0.07
+    },
+    {
+      "name": "oembed:v1",
+      "data": {
+        "status": 200,
+        "author": null,
+        "has_thumbnail": false,
+        "title_chars": 0
+      },
+      "ok": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "page_requests:v1",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@6ixncxrlo/video/7645893734315379999",
+        "html_bytes": 407476,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7645893734315379999",
+          "createTime": "1780198375",
+          "author": "6ixncxrlo",
+          "author_followers": 46200,
+          "plays": 8600000,
+          "likes": 1100000,
+          "comments": 3205,
+          "shares": 24700,
+          "saves": "118548",
+          "duration": 9,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": true,
+          "is_photo": false,
+          "desc_chars": 0
+        }
+      },
+      "ok": true,
+      "seconds": 2.85
+    },
+    {
+      "name": "page_curl_cffi:v1",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@6ixncxrlo/video/7645893734315379999",
+        "html_bytes": 406380,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7645893734315379999",
+          "createTime": "1780198375",
+          "author": "6ixncxrlo",
+          "author_followers": 46200,
+          "plays": 8600000,
+          "likes": 1100000,
+          "comments": 3205,
+          "shares": 24700,
+          "saves": "118548",
+          "duration": 9,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": true,
+          "is_photo": false,
+          "desc_chars": 0
+        }
+      },
+      "ok": true,
+      "seconds": 2.34
+    },
+    {
+      "name": "ytdlp_info:v1",
+      "data": {
+        "id": "7645893734315379999",
+        "uploader": "6ixncxrlo",
+        "duration": 9,
+        "views": 8600000,
+        "likes": 1100000,
+        "comments": 3205,
+        "reposts": 24700,
+        "saves": 118548,
+        "timestamp": 1780198375,
+        "thumbnail": "https://p19-common-sign.tiktokcdn-us.com/tos-useast8-p-0068-tx2/oAtEzAfqVGQBKVRAEVA4QyFEAoLXEq3eDgE6BJ~tplv-tiktokx-origin.image?dr=9636&x-expires=1795197600&x-signature=XHDHwxc3dxg3SDRgbrYC8x9lj1I%3D&t=4d5b0474&ps=13740610&shp=81f88b70&shcp=43f4a2f9&idc=useast5",
+        "thumbnail_count": 3,
+        "subtitle_langs": [],
+        "subtitle_url": null,
+        "format_count": 12
+      },
+      "ok": true,
+      "seconds": 2.99
+    },
+    {
+      "name": "thumbnail:v1",
+      "data": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "bytes": 38432,
+        "size": [
+          540,
+          960
+        ],
+        "webp_360_bytes": 7516,
+        "expires_param": true
+      },
+      "ok": true,
+      "seconds": 0.1
+    },
+    {
+      "name": "captions:v1",
+      "data": {
+        "available": false
+      },
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "name": "oembed:v2",
+      "data": {
+        "status": 200,
+        "author": null,
+        "has_thumbnail": false,
+        "title_chars": 0
+      },
+      "ok": true,
+      "seconds": 0.11
+    },
+    {
+      "name": "page_requests:v2",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@careercoachmandy/video/7667696605880995102",
+        "html_bytes": 403958,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7667696605880995102",
+          "createTime": "1785274757",
+          "author": "careercoachmandy",
+          "author_followers": 192500,
+          "plays": 1300000,
+          "likes": 250500,
+          "comments": 3345,
+          "shares": 14900,
+          "saves": "87376",
+          "duration": 93,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": true,
+          "is_photo": false,
+          "desc_chars": 23
+        }
+      },
+      "ok": true,
+      "seconds": 2.58
+    },
+    {
+      "name": "page_curl_cffi:v2",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@careercoachmandy/video/7667696605880995102",
+        "html_bytes": 406180,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7667696605880995102",
+          "createTime": "1785274757",
+          "author": "careercoachmandy",
+          "author_followers": 192500,
+          "plays": 1300000,
+          "likes": 250500,
+          "comments": 3345,
+          "shares": 14900,
+          "saves": "87376",
+          "duration": 93,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": true,
+          "is_photo": false,
+          "desc_chars": 23
+        }
+      },
+      "ok": true,
+      "seconds": 2.71
+    },
+    {
+      "name": "ytdlp_info:v2",
+      "data": {
+        "id": "7667696605880995102",
+        "uploader": "careercoachmandy",
+        "duration": 93,
+        "views": 1300000,
+        "likes": 250500,
+        "comments": 3345,
+        "reposts": 14900,
+        "saves": 87376,
+        "timestamp": 1785274757,
+        "thumbnail": "https://p19-common-sign.tiktokcdn-us.com/tos-useast8-p-0068-tx2/oUAIzCqDUCI3UiGFEQfk2AQkIIkpf0cAdjQYRe~tplv-tiktokx-origin.image?dr=9636&x-expires=1795197600&x-signature=F%2BSBPVAWlGlDZv2CTV65MGbEVFY%3D&t=4d5b0474&ps=13740610&shp=81f88b70&shcp=43f4a2f9&idc=useast5",
+        "thumbnail_count": 3,
+        "subtitle_langs": [],
+        "subtitle_url": null,
+        "format_count": 10
+      },
+      "ok": true,
+      "seconds": 2.01
+    },
+    {
+      "name": "thumbnail:v2",
+      "data": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "bytes": 74228,
+        "size": [
+          540,
+          960
+        ],
+        "webp_360_bytes": 15370,
+        "expires_param": true
+      },
+      "ok": true,
+      "seconds": 0.11
+    },
+    {
+      "name": "captions:v2",
+      "data": {
+        "available": false
+      },
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "name": "oembed:v3",
+      "data": {
+        "status": 200,
+        "author": null,
+        "has_thumbnail": false,
+        "title_chars": 0
+      },
+      "ok": true,
+      "seconds": 0.07
+    },
+    {
+      "name": "page_requests:v3",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@gmoney.learns/video/7697059588423699743",
+        "html_bytes": 404267,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7697059588423699743",
+          "createTime": "1792111347",
+          "author": "gmoney.learns",
+          "author_followers": 60200,
+          "plays": 758100,
+          "likes": 124500,
+          "comments": 268,
+          "shares": 7038,
+          "saves": "71958",
+          "duration": 90,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": false,
+          "is_photo": false,
+          "desc_chars": 266
+        }
+      },
+      "ok": true,
+      "seconds": 1.6
+    },
+    {
+      "name": "page_curl_cffi:v3",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@gmoney.learns/video/7697059588423699743",
+        "html_bytes": 404387,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7697059588423699743",
+          "createTime": "1792111347",
+          "author": "gmoney.learns",
+          "author_followers": 60200,
+          "plays": 758100,
+          "likes": 124500,
+          "comments": 268,
+          "shares": 7038,
+          "saves": "71958",
+          "duration": 90,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": false,
+          "is_photo": false,
+          "desc_chars": 266
+        }
+      },
+      "ok": true,
+      "seconds": 2.33
+    },
+    {
+      "name": "ytdlp_info:v3",
+      "data": {
+        "id": "7697059588423699743",
+        "uploader": "gmoney.learns",
+        "duration": 90,
+        "views": 758100,
+        "likes": 124500,
+        "comments": 268,
+        "reposts": 7038,
+        "saves": 71958,
+        "timestamp": 1792111347,
+        "thumbnail": "https://p19-common-sign.tiktokcdn-us.com/tos-useast8-p-0068-tx2/o8ScvBjEqfEjvhhRBjFEABD2E0ARiaJQQWfPVX~tplv-tiktokx-origin.image?dr=9636&x-expires=1795197600&x-signature=8Y2oI%2FxmWQPz2lyxrBngmBlri8M%3D&t=4d5b0474&ps=13740610&shp=81f88b70&shcp=43f4a2f9&idc=useast5",
+        "thumbnail_count": 3,
+        "subtitle_langs": [],
+        "subtitle_url": null,
+        "format_count": 10
+      },
+      "ok": true,
+      "seconds": 2.62
+    },
+    {
+      "name": "thumbnail:v3",
+      "data": {
+        "status": 200,
+        "content_type": "image/jpeg",
+        "bytes": 50767,
+        "size": [
+          540,
+          960
+        ],
+        "webp_360_bytes": 9956,
+        "expires_param": true
+      },
+      "ok": true,
+      "seconds": 0.08
+    },
+    {
+      "name": "captions:v3",
+      "data": {
+        "available": false
+      },
+      "ok": true,
+      "seconds": 0.0
+    },
+    {
+      "name": "ytdlp_download:d1",
+      "data": {
+        "bytes": 777541,
+        "ext": ".mp4",
+        "format_id": "bytevc1_1080p_683477-1",
+        "height": 1920,
+        "path": "/tmp/probe-media/7645893734315379999.mp4",
+        "duration": 9
+      },
+      "ok": true,
+      "seconds": 1.0
+    },
+    {
+      "name": "ytdlp_download:d2",
+      "data": {
+        "bytes": 8338636,
+        "ext": ".mp4",
+        "format_id": "bytevc1_1080p_715194-1",
+        "height": 1920,
+        "path": "/tmp/probe-media/7667696605880995102.mp4",
+        "duration": 93
+      },
+      "ok": true,
+      "seconds": 1.76
+    },
+    {
+      "name": "short_link",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@otai_studyy/video/7627456126849748242"
+      },
+      "ok": true,
+      "seconds": 2.71
+    },
+    {
+      "name": "ytdlp_profile:@6ixncxrlo",
+      "data": {
+        "entries": 10,
+        "first_ids": [
+          "7708594391107030303",
+          "7704173925369908511",
+          "7701840893006925087"
+        ],
+        "has_views": 10
+      },
+      "ok": true,
+      "seconds": 2.32
+    },
+    {
+      "name": "profile_page:@6ixncxrlo",
+      "data": {
+        "status": 200,
+        "statusCode": 0,
+        "followers": 46200,
+        "videos": 257,
+        "has_secUid": true
+      },
+      "ok": true,
+      "seconds": 2.29
+    },
+    {
+      "name": "ytdlp_profile:@careercoachmandy",
+      "data": {
+        "entries": 10,
+        "first_ids": [
+          "7704425677424004382",
+          "7704422483704827166",
+          "7704419100079983902"
+        ],
+        "has_views": 10
+      },
+      "ok": true,
+      "seconds": 2.12
+    },
+    {
+      "name": "profile_page:@careercoachmandy",
+      "data": {
+        "status": 200,
+        "statusCode": 0,
+        "followers": 192500,
+        "videos": 1725,
+        "has_secUid": true
+      },
+      "ok": true,
+      "seconds": 0.67
+    },
+    {
+      "name": "ytdlp_profile:@yahbez_",
+      "data": {
+        "entries": 10,
+        "first_ids": [
+          "7705458900593544479",
+          "7704063189205519647",
+          "7703803652917513502"
+        ],
+        "has_views": 10
+      },
+      "ok": true,
+      "seconds": 2.5
+    },
+    {
+      "name": "profile_page:@yahbez_",
+      "data": {
+        "status": 200,
+        "statusCode": 0,
+        "followers": 20500,
+        "videos": 701,
+        "has_secUid": true
+      },
+      "ok": true,
+      "seconds": 1.87
+    },
+    {
+      "name": "playwright_profile:@6ixncxrlo",
+      "ok": false,
+      "error": "RuntimeError: page loaded but no videos (captcha=False, title='Giancarlo (@6ixncxrlo) | TikTok', api_hits=2, codes=['unparsable:Expecting value: line 1 column 1 (char 0)', 'unparsable:Expecting value: line 1 column 1 (char 0)'])",
+      "trace": "Traceback (most recent call last):\n  File \"/home/runner/work/idea-mine-agent/idea-mine-agent/probe/probe_tiktok.py\", line 42, in run\n    entry[\"data\"] = fn(*args, **kwargs)\n                    ^^^^^^^^^^^^^^^^^^^\n  File \"/home/runner/work/idea-mine-agent/idea-mine-agent/probe/probe_tiktok.py\", line 260, in playwright_page\n    raise RuntimeError(f\"page loaded but no videos (captcha={out['captcha_visible']}, title={out['title']!r}, \"\nRuntimeError: page loaded but no videos (captcha=False, title='Giancarlo (@6ixncxrlo) | TikTok', api_hits=2, codes=['unparsable:Expecting value: line 1 column 1 (char 0)', 'unparsable:Expecting value: line 1 column 1 (char 0)'])\n",
+      "seconds": 15.31
+    },
+    {
+      "name": "playwright_hashtag:#productivity",
+      "data": {
+        "api_hits": 2,
+        "api_items": 60,
+        "api_status_codes": [
+          0,
+          0
+        ],
+        "status": 200,
+        "title": "#productivity | TikTok",
+        "final_url": "https://www.tiktok.com/tag/productivity",
+        "captcha_visible": false,
+        "video_links": 60,
+        "has_rehydration": true
+      },
+      "ok": true,
+      "seconds": 15.22
+    },
+    {
+      "name": "playwright_video:v1",
+      "data": {
+        "api_hits": 0,
+        "api_items": 0,
+        "api_status_codes": [],
+        "status": 200,
+        "title": "Log in | TikTok",
+        "final_url": "https://www.tiktok.com/@6ixncxrlo/video/7645893734315379999",
+        "captcha_visible": false,
+        "video_links": 16,
+        "has_rehydration": true,
+        "has_item": true
+      },
+      "ok": true,
+      "seconds": 10.01
+    },
+    {
+      "name": "page_requests:v1_repeat",
+      "data": {
+        "status": 200,
+        "final_url": "https://www.tiktok.com/@6ixncxrlo/video/7645893734315379999",
+        "html_bytes": 408366,
+        "has_rehydration": true,
+        "statusCode": 0,
+        "statusMsg": "",
+        "has_item": true,
+        "item": {
+          "id": "7645893734315379999",
+          "createTime": "1780198375",
+          "author": "6ixncxrlo",
+          "author_followers": 46200,
+          "plays": 8600000,
+          "likes": 1100000,
+          "comments": 3205,
+          "shares": 24700,
+          "saves": "118547",
+          "duration": 9,
+          "has_cover": true,
+          "has_playAddr": true,
+          "subtitle_langs": [
+            "eng-US"
+          ],
+          "music_original": true,
+          "is_photo": false,
+          "desc_chars": 0
+        }
+      },
+      "ok": true,
+      "seconds": 2.69
+    },
+    {
+      "name": "whisper:small",
+      "ok": false,
+      "error": "TypeError: open() got an unexpected keyword argument 'metadata_errors'",
+      "trace": "on_on_previous_text=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/faster_whisper/transcribe.py\", line 876, in transcribe\n    audio = decode_audio(audio, sampling_rate=sampling_rate)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/faster_whisper/audio.py\", line 46, in decode_audio\n    with av.open(input_file, mode=\"r\", metadata_errors=\"ignore\") as container:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"av/container/core.py\", line 479, in av.container.core.open\n    def open(\nTypeError: open() got an unexpected keyword argument 'metadata_errors'\n",
+      "seconds": 6.57
+    },
+    {
+      "name": "whisper:base",
+      "ok": false,
+      "error": "TypeError: open() got an unexpected keyword argument 'metadata_errors'",
+      "trace": "on_on_previous_text=False)\n                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/faster_whisper/transcribe.py\", line 876, in transcribe\n    audio = decode_audio(audio, sampling_rate=sampling_rate)\n            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/faster_whisper/audio.py\", line 46, in decode_audio\n    with av.open(input_file, mode=\"r\", metadata_errors=\"ignore\") as container:\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"av/container/core.py\", line 479, in av.container.core.open\n    def open(\nTypeError: open() got an unexpected keyword argument 'metadata_errors'\n",
+      "seconds": 2.6
+    }
+  ],
+  "verdict": {
+    "oembed": "3/3",
+    "page_requests": "4/4",
+    "page_curl_cffi": "3/3",
+    "ytdlp_info": "3/3",
+    "thumbnail": "3/3",
+    "captions": "0/3 available",
+    "ytdlp_download": "2/2",
+    "short_link": "1/1",
+    "ytdlp_profile": "3/3",
+    "profile_page": "3/3",
+    "playwright_profile": "0/1",
+    "playwright_hashtag": "1/1",
+    "playwright_video": "1/1",
+    "whisper": "0/2",
+    "metadata_ok": true,
+    "media_ok": true,
+    "listing_ok": true,
+    "blocked": false
+  }
+}
