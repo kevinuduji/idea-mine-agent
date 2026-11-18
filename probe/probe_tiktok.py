@@ -264,19 +264,88 @@ def playwright_page(url, api_substr, scrolls=2):
     return out
 
 
+def decode_audio(path, sr=16000):
+    """16 kHz mono float32 via PyAV, without the metadata_errors kwarg newer PyAV dropped."""
+    import av
+    import numpy as np
+    chunks = []
+    with av.open(path) as container:
+        stream = container.streams.audio[0]
+        resampler = av.AudioResampler(format="s16", layout="mono", rate=sr)
+        for frame in container.decode(stream):
+            chunks.extend(f.to_ndarray() for f in resampler.resample(frame))
+        chunks.extend(f.to_ndarray() for f in resampler.resample(None))
+    return np.concatenate(chunks, axis=1).flatten().astype(np.float32) / 32768.0
+
+
 def whisper_bench(path, model_name):
     from faster_whisper import WhisperModel
     t0 = time.time()
     model = WhisperModel(model_name, compute_type="int8", cpu_threads=os.cpu_count() or 2)
     load_s = time.time() - t0
     t1 = time.time()
-    segments, info = model.transcribe(path, vad_filter=True, condition_on_previous_text=False)
+    audio = decode_audio(path)
+    segments, info = model.transcribe(audio, vad_filter=True, condition_on_previous_text=False)
     segs = list(segments)
     tr_s = time.time() - t1
     text = " ".join(s.text.strip() for s in segs)
     return {"model": model_name, "load_s": round(load_s, 1), "transcribe_s": round(tr_s, 1),
             "audio_s": round(info.duration, 1), "realtime_factor": round(tr_s / max(info.duration, 1), 2),
-            "words": len(text.split()), "sample": text[:140]}
+            "words": len(text.split()), "sample": text[:140], "text": text}
+
+
+def page_captions(url):
+    """TikTok's own captions (subtitleInfos in the page JSON); yt-dlp does not surface these."""
+    r = requests.get(url, headers=HEADERS, timeout=30)
+    data = rehydration(r.text) or {}
+    item = (((data.get("__DEFAULT_SCOPE__") or {}).get("webapp.video-detail") or {})
+            .get("itemInfo") or {}).get("itemStruct") or {}
+    infos = (item.get("video") or {}).get("subtitleInfos") or []
+    eng = [s for s in infos if str(s.get("LanguageCodeName", "")).lower().startswith("en")]
+    if not eng:
+        return {"available": False, "langs": [s.get("LanguageCodeName") for s in infos]}
+    sub = eng[0]
+    v = requests.get(sub["Url"], headers={"User-Agent": UA, "Referer": "https://www.tiktok.com/"}, timeout=30)
+    v.raise_for_status()
+    lines = [ln for ln in v.text.splitlines() if ln.strip() and "-->" not in ln
+             and not ln.startswith("WEBVTT") and not ln.strip().isdigit()]
+    text = " ".join(lines)
+    return {"available": True, "lang": sub.get("LanguageCodeName"), "source": sub.get("Source"),
+            "format": sub.get("Format"), "status": v.status_code, "cues": v.text.count("-->"),
+            "words": len(text.split()), "sample": text[:140], "text": text}
+
+
+def similarity(a, b):
+    import difflib
+    wa = re.findall(r"[a-z0-9']+", (a or "").lower())
+    wb = re.findall(r"[a-z0-9']+", (b or "").lower())
+    return round(difflib.SequenceMatcher(None, wa, wb).ratio(), 3)
+
+
+def asr_main(args):
+    """Second pass: TikTok captions vs Whisper speed/quality on the runner."""
+    media_dir = Path("/tmp/probe-media")
+    media_dir.mkdir(parents=True, exist_ok=True)
+    results = []
+    caps = {}
+    for i, url in enumerate(TARGETS["videos"]):
+        e = run(results, f"page_captions:v{i + 1}", page_captions, url)
+        caps[url] = (e.get("data") or {}).get("text")
+        time.sleep(2)
+    # smallest muxed file is plenty for speech
+    global MEDIA_FORMAT
+    MEDIA_FORMAT = "w[acodec!=none][vcodec!=none]/ba/b"
+    url = TARGETS["download"][-1]
+    d = run(results, "ytdlp_download:worst", ytdlp_download, url, str(media_dir))
+    if d["ok"]:
+        for m in [m for m in args.whisper_models.split(",") if m]:
+            w = run(results, f"whisper:{m}", whisper_bench, d["data"]["path"], m)
+            if w["ok"] and caps.get(url):
+                w["data"]["similarity_to_tiktok_captions"] = similarity(w["data"]["text"], caps[url])
+    for r in results:  # keep reports small
+        if r.get("data"):
+            r["data"].pop("text", None)
+    return results
 
 
 # ---------- main ----------
@@ -286,7 +355,18 @@ def main():
     ap.add_argument("--label", default="local")
     ap.add_argument("--out", default="probe-out/local")
     ap.add_argument("--whisper-models", default="small,base")
+    ap.add_argument("--mode", default="full", choices=["full", "asr"])
     args = ap.parse_args()
+    if args.mode == "asr":
+        Path(args.out).mkdir(parents=True, exist_ok=True)
+        results = asr_main(args)
+        report = {"env": {"label": args.label, "cpus": os.cpu_count(), "mode": "asr",
+                          "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())},
+                  "results": results}
+        (Path(args.out) / f"{args.label}-asr.json").write_text(json.dumps(report, indent=2, default=str))
+        for r in results:
+            print(r["name"], json.dumps(r.get("data") or r.get("error"), default=str)[:400])
+        return
     out_dir = Path(args.out)
     media_dir = Path("/tmp/probe-media")
     out_dir.mkdir(parents=True, exist_ok=True)

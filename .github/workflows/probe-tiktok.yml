@@ -4,10 +4,13 @@ name: probe-tiktok
 # Results are committed to the `probe-results` branch (runs/<timestamp>-<run_id>/).
 
 on:
-  push:
-    branches: [main]
-    paths: ["probe/**", ".github/workflows/probe-tiktok.yml"]
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "full = every check on two runners, asr = captions + Whisper timing on one"
+        default: asr
+        type: choice
+        options: [asr, full]
 
 permissions:
   contents: write
@@ -23,7 +26,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [a, b]   # two jobs = two runner VMs, usually two different egress IPs
+        # two jobs = two runner VMs, usually two different egress IPs
+        label: ${{ fromJSON(inputs.mode == 'full' && '["a","b"]' || '["a"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -36,7 +40,7 @@ jobs:
           pip install -r probe/requirements.txt
           python -m playwright install --with-deps chromium
       - name: Probe
-        run: python probe/probe_tiktok.py --label "${{ matrix.label }}" --out probe-out
+        run: python probe/probe_tiktok.py --label "${{ matrix.label }}" --out probe-out --mode "${{ inputs.mode || 'full' }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
