@@ -285,12 +285,25 @@ class Scout:
                     time.sleep(random.uniform(*config.SLEEP_RANGE))
         return True
 
+    def maybe_import_seed(self, path="seed/transcripts_db.json"):
+        """First real run only: load the old transcriber's transcripts (skipped once they are in)."""
+        p = Path(path)
+        if not p.exists():
+            return
+        sample = [r["id"] for r in json.loads(p.read_text())[:5]]
+        if self.db.select("videos", select="id", id=f"in.({','.join(sample)})", limit=1):
+            return
+        n, queued = import_seed(self.db, p)
+        self.stats["imported"] = n
+        log(f"imported {n} transcripts from the old transcriber; {queued} queued for metadata + thumbnails")
+
     def run(self, urls=None):
         self.start()
         try:
             if urls:
                 self.enqueue(urls, source="manual", priority=10)
             else:
+                self.maybe_import_seed()
                 log(f"watchlist: {self.db.rpc('enqueue_watchlist') or 0} profiles/hashtags queued")
                 self.process_profiles()
                 self.process_hashtags()
