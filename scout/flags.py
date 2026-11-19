@@ -233,8 +233,11 @@ def claude_judge(batch):
         raise RuntimeError("claude CLI not installed")
     cmd = ["claude", "-p", LLM_PROMPT, "--output-format", "json", "--json-schema", json.dumps(LLM_SCHEMA),
            "--model", LLM_MODEL, "--max-turns", "4", "--permission-mode", "dontAsk"]
+    env = os.environ.copy()
+    # A token copied from a terminal can pick up a line break where the line wrapped; tokens have no whitespace.
+    env["CLAUDE_CODE_OAUTH_TOKEN"] = "".join(env.get("CLAUDE_CODE_OAUTH_TOKEN", "").split())
     with tempfile.TemporaryDirectory() as cwd:  # empty dir: no CLAUDE.md, hooks or MCP config to pick up
-        r = subprocess.run(cmd, input=json.dumps(batch), capture_output=True, text=True, timeout=600, cwd=cwd)
+        r = subprocess.run(cmd, input=json.dumps(batch), capture_output=True, text=True, timeout=600, cwd=cwd, env=env)
     try:
         out = json.loads(r.stdout)
     except json.JSONDecodeError:

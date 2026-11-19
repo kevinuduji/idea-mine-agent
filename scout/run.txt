@@ -1,2 +1,2 @@
 flags
-# 2026-11-19: backfill flags now that the tables and the Claude token are in
+# 2026-11-19: retry LLM flags with whitespace stripped from the token
