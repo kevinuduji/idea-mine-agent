@@ -5,7 +5,7 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 | Agent | Milestone | Status |
 |---|---|---|
 | Scout: daily TikTok collection + candidate flags into Supabase | M1 | live |
-| MCP server (`collect_creator`, `collect_hashtag`, `get_new_outliers`) | M2 | planned |
+| MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `scout_status`) | M2 | live |
 | Analyst | M3 | planned |
 | Post Mortem | M4 | planned |
 
@@ -29,7 +29,8 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 
 | Want | Do |
 |---|---|
-| Collect specific videos now | Actions > scout > Run workflow, paste URLs; or put URLs in `scout/run.txt` and push |
+| Collect specific videos now | ask Claude (Scout connector's `collect_video`); or Actions > scout > Run workflow, paste URLs; or put URLs in `scout/run.txt` and push |
+| Work only what's queued | mode `queue` (no watchlist pass; what the MCP server's collect tools start) |
 | Start a run from Supabase | `select private.dispatch_scout('run');` (or `'dry-run'`, `'flags'`); GitHub's reply is in `net._http_response` (204 = started) |
 | Stop or move the daily run | `select cron.unschedule('scout-daily');` or re-run `cron.schedule('scout-daily', '<new cron>', ...)` |
 | Test without Supabase | first line of `scout/run.txt` = `dry-run` (report lands in the run's `scout-out` artifact) |
@@ -47,6 +48,25 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | Supabase storage | 1 GB | one ~10 KB thumbnail per video, no MP4s; stops at 900 MB |
 | Supabase pausing | 7 idle days | daily writes keep it active |
 
+## MCP server (M2)
+
+Scout as tools in Claude, through a custom connector. It's a Supabase Edge Function (`supabase/functions/scout-mcp`) that wraps the `private.mcp_*` SQL functions (`supabase/migrations/20261119010000_mcp.sql`).
+
+- **URL:** `https://vqcumbutmfeyealildby.supabase.co/functions/v1/scout-mcp`
+- **Auth:** header `x-api-key` with the Vault secret `scout_mcp_key` (generated in the database, never in this repo). Claude's custom connectors only allow pre-approved header names, which is why it isn't a custom name.
+- **Deploy:** `supabase functions deploy scout-mcp --no-verify-jwt` (the key is the auth, not a Supabase JWT).
+
+| Tool | What it does |
+|---|---|
+| `collect_video` | Queues a TikTok link at priority 10 and starts a `queue` run; transcript, thumbnail and flags land in about 3 to 10 minutes |
+| `collect_creator` | Refreshes a creator's latest 30 posts and median, collects their 5 newest uncollected videos; `watch: true` adds them to the watchlist |
+| `collect_hashtag` | Lists a hashtag's top posts and collects the 5 most viewed new ones; `watch: true` adds it to the watchlist |
+| `get_new_outliers` | Recent posts with the highest outlier scores (`days`, `min_score`, `limit`, `creator`) |
+| `get_video` | Everything on one post: counts, transcript, hook, flags and the LLM's reasons |
+| `scout_status` | Recent runs, open queue, recent requests and GitHub's replies, totals |
+
+On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos and 10 LLM labels, newest first. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
+
 ## Probe
 
 `probe/` checked whether TikTok blocks GitHub-hosted runners (Azure IPs). It does not: metadata, downloads, thumbnails, captions, profile listing and hashtag pages all worked from two runners. Results live on the `probe-results` branch.
@@ -54,6 +74,7 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 ## Layout
 
 - `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `supa.py` REST client)
-- `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger)
+- `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions)
+- `supabase/functions/scout-mcp/` the MCP server (M2)
 - `seed/` export of the old `transcripts.db`
 - `probe/` blocking test
