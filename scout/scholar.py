@@ -9,8 +9,10 @@ Sources live in scholar_sources:
 YouTube is left out: GitHub's runners get "Sign in to confirm you're not a bot" for captions and audio
 (probe/probe_youtube.py).
 
-Each run: discover new items, skip the ones whose titles don't fit the source's topic filter, read up to
-SCHOLAR_ITEMS of the newest (one per expert at a time), and have Claude extract claims. Claude maps each claim to
+Each run: discover new items and skip the ones that don't fit (title off the source's topic filter, not in
+English, a guest episode whose title doesn't name the expert, a repeat of something already read, or text matching
+the source's skip_text, like Adrian Per's community spotlights). Then read up to SCHOLAR_ITEMS of the newest, one
+per expert in turn, starting with the expert read least recently, and have Claude extract claims. Claude maps each claim to
 an existing flag, says it repeats an earlier claim, or proposes a new flag that would measure it (at most 3 new
 flags a run, proposed_by = 'scholar'). New claims are tested against the latest flag ranking right away.
 
@@ -33,7 +35,8 @@ from . import claude, claims, config
 from .proposer import NAME_RE
 from .supa import Supabase, SupabaseError
 
-ITEMS_PER_RUN = int(os.environ.get("SCHOLAR_ITEMS", "2"))
+ITEMS_PER_RUN = int(os.environ.get("SCHOLAR_ITEMS", "4"))   # one per expert a day
+SKIP_TRIES = 10            # items an expert may skip in one turn (spotlights, too little text) before the turn passes
 WHISPER_MODEL = os.environ.get("SCHOLAR_WHISPER_MODEL", "base.en")
 MAX_AUDIO_MIN = 60
 MAX_WORDS = 14000          # per item
@@ -159,27 +162,57 @@ def discover(db, sources):
     return found
 
 
-def pick(db, sources, n):
-    """Newest unread items, one per expert in turn; titles that miss the source's topic filter are skipped."""
+# Whisper base.en only transcribes English, so titles in other scripts are skipped.
+NON_ENGLISH = re.compile(r"[Ѐ-ӿ֐-ۿ฀-๿぀-ヿ㐀-鿿가-힯]")
+
+
+def norm_title(title):
+    return re.sub(r"[^a-z0-9]+", " ", (title or "").lower()).strip()
+
+
+def skip(db, item, note):
+    db.update("scholar_items", {"id": item["id"]}, {"status": "skipped", "processed_at": now(), "note": note})
+
+
+def skip_reason(src, title, seen):
+    pattern = src.get("title_filter")
+    if pattern and not re.search(pattern, title, re.I):
+        return "title is off topic for this source"
+    if NON_ENGLISH.search(title):
+        return "title isn't in English (transcription is English-only)"
+    if src["kind"] == "podcast_search" and not re.search(rf"\b{re.escape(src['url'])}\b", title, re.I):
+        return "the episode title doesn't name the expert"
+    if title and norm_title(title) in seen:
+        return "same episode or post as one already read"
+    return None
+
+
+def pick(db, sources):
+    """Unread items per expert (newest first) and the order experts take turns in: least recently read first,
+    so every expert gets turns even when SCHOLAR_ITEMS is small. Items that don't fit are marked skipped."""
     by_id = {s["id"]: s for s in sources}
+    read = db.select("scholar_items", select="expert,title,processed_at", status="in.(done,failed)",
+                     order="processed_at.desc.nullslast", limit=1000)
+    seen = {norm_title(r.get("title")) for r in read if r.get("title")}
+    last = {}
+    for r in read:
+        last.setdefault(r["expert"], r.get("processed_at") or "")
     fresh = db.select("scholar_items", select="id,source_id,expert,url,audio_url,title,published_at,transcript",
                       status="eq.new", order="published_at.desc.nullslast", limit=400)
-    chosen, per_expert = [], {}
+    queues = {}
     for it in fresh:
         src = by_id.get(it["source_id"])
         if not src:
             continue
-        pattern = src.get("title_filter")
-        if pattern and not re.search(pattern, it.get("title") or "", re.I):
-            db.update("scholar_items", {"id": it["id"]}, {"status": "skipped", "processed_at": now(),
-                                                          "note": "title is off topic for this source"})
+        title = it.get("title") or ""
+        reason = skip_reason(src, title, seen)
+        if reason:
+            skip(db, it, reason)
             continue
-        per_expert.setdefault(it["expert"], []).append(it)
-    while len(chosen) < n and any(per_expert.values()):
-        for expert in sorted(per_expert):
-            if per_expert[expert] and len(chosen) < n:
-                chosen.append(per_expert[expert].pop(0))
-    return chosen
+        if title:
+            seen.add(norm_title(title))
+        queues.setdefault(it["expert"], []).append(it)
+    return queues, sorted(queues, key=lambda e: (last.get(e, ""), e))
 
 
 # ---------- reading ----------
@@ -369,12 +402,20 @@ def save_claims(db, item, found, flags, known_ids, budget):
     return new_claims, repeats, new_flags
 
 
-def process(db, item, budget):
+def process(db, item, budget, src=None):
+    """Read one item and save its claims. Returns the number of new claims, or None when the item was skipped."""
     text, words = read_item(item)
     if words < 80:
         db.update("scholar_items", {"id": item["id"]}, {"status": "skipped", "processed_at": now(), "words": words,
                                                         "note": "too little text"})
-        return 0
+        log(f"scholar: {item['expert']} | {item.get('title')}: skipped (too little text)")
+        return None
+    pattern = (src or {}).get("skip_text")
+    if pattern and re.search(pattern, text, re.I):
+        db.update("scholar_items", {"id": item["id"]}, {"status": "skipped", "processed_at": now(), "words": words,
+                                                        "note": f"text matches the source's skip_text ({pattern})"})
+        log(f"scholar: {item['expert']} | {item.get('title')}: skipped (matches {pattern})")
+        return None
     flags, known = existing_context(db)
     known_ids = {k["id"] for k in known}
     total_new, total_rep, all_flags = 0, 0, []
@@ -404,7 +445,8 @@ def main(argv=None):
         return 0
     try:
         db = Supabase(config.SUPABASE_URL, config.SUPABASE_KEY)
-        sources = db.select("scholar_sources", select="id,name,expert,kind,url,title_filter", active="is.true")
+        sources = db.select("scholar_sources", select="id,name,expert,kind,url,title_filter,skip_text",
+                            active="is.true")
     except SupabaseError as e:
         if any(k in str(e) for k in ("PGRST205", "Could not find the table", "-> 404")):
             log("scholar: tables missing; apply supabase/migrations/20261119050000_proposals_and_scholar.sql first.")
@@ -413,18 +455,30 @@ def main(argv=None):
     log(f"scholar: {discover(db, sources)} items seen across {len(sources)} sources")
     active = db.select("flags", select="id", proposed_by="eq.scholar", status="eq.candidate")
     budget = {"flags": max(0, min(MAX_NEW_FLAGS, MAX_ACTIVE_SCHOLAR_FLAGS - len(active)))}
-    picked = pick(db, sources, args.items)
-    if not picked:
-        log("scholar: nothing new to read")
-    for item in picked:
-        try:
-            process(db, item, budget)
-        except Exception as e:  # noqa: BLE001
-            log(f"scholar: {item.get('title')}: failed ({str(e)[:200]})")
-            db.update("scholar_items", {"id": item["id"]}, {"status": "failed", "processed_at": now(),
-                                                            "note": str(e)[:300]})
-            if "limit" in str(e).lower():
+    by_id = {s["id"]: s for s in sources}
+    queues, order = pick(db, sources)
+    read, stop = 0, False
+    while read < args.items and not stop and any(queues.values()):
+        for expert in order:
+            if read >= args.items or stop:
                 break
+            for _ in range(SKIP_TRIES):         # a skipped item doesn't use up the expert's turn
+                if not queues[expert]:
+                    break
+                item = queues[expert].pop(0)
+                try:
+                    got = process(db, item, budget, by_id.get(item["source_id"]))
+                except Exception as e:  # noqa: BLE001
+                    log(f"scholar: {item.get('title')}: failed ({str(e)[:200]})")
+                    db.update("scholar_items", {"id": item["id"]}, {"status": "failed", "processed_at": now(),
+                                                                    "note": str(e)[:300]})
+                    stop = "limit" in str(e).lower()
+                    got = 0
+                if got is not None:
+                    read += 1
+                    break
+    if not read:
+        log("scholar: nothing new to read")
     claims.test_claims(db, log=log)
     return 0
 
