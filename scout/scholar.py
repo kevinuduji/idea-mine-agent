@@ -331,10 +331,11 @@ For each claim give:
 - at_s: where it is said, in seconds from the [m:ss] marks, or -1 for articles
 - testable_from_transcript: true if it can be checked from one video's caption and transcript alone; false if it
   needs visuals, audio, editing details or account data
-- flag: the name of the existing flag that measures it, if one does, else ""
-- flag_value: for a category flag, the option the claim is about, else ""
-- direction: 1 if the claim says outliers have more of the flag (or it is true, or that option is more common), -1
-  if less, 0 if no flag measures it; for a new_flag, relative to that new flag
+- flag: the name of the existing flag that measures it; if none does and you propose a new_flag, that new flag's
+  name; else ""
+- flag_value: for a category flag (existing or new), the option the claim is about, else ""
+- direction: for the flag named above (existing or new), 1 if the claim says outliers have more of it (or it is
+  true, or that option is more common), -1 if less; 0 only when no flag measures it
 - same_as: the id of an existing claim that says the same thing, else 0
 - new_flag: when the claim is testable but no existing flag measures it, a flag that would: name (snake_case), layer
   (idea, script or packaging), value_type (bool, number or category), options (category only), definition (one
@@ -372,11 +373,15 @@ def save_claims(db, item, found, flags, known_ids, budget):
         flag = by_name.get((c.get("flag") or "").strip().lower())
         nf = c.get("new_flag") or {}
         name = (nf.get("name") or "").strip().lower()
+        direction = c.get("direction") if c.get("direction") in (-1, 1) else None
+        value = (c.get("flag_value") or "").strip().lower() or None
         if testable and not flag and name and budget["flags"] > 0:
             opts = sorted({o.strip().lower() for o in nf.get("options") or [] if o and o.strip()})
             ok = (NAME_RE.match(name) and name not in by_name and nf.get("value_type") in ("bool", "number", "category")
                   and nf.get("layer") in ("idea", "script", "packaging") and nf.get("definition") and nf.get("how_to_label")
-                  and (nf.get("value_type") != "category" or 2 <= len(opts) <= 8))
+                  and (nf.get("value_type") != "category" or 2 <= len(opts) <= 8)
+                  # only make a flag the claim can be tested with: a direction, and for a category, a real option
+                  and direction and (nf.get("value_type") != "category" or value in opts))
             if ok:
                 row = db.insert("flags", [{
                     "name": name, "layer": nf["layer"], "value_type": nf["value_type"], "method": "llm",
@@ -387,14 +392,18 @@ def save_claims(db, item, found, flags, known_ids, budget):
                 flag = by_name[name] = row
                 budget["flags"] -= 1
                 new_flags.append(name)
-        direction = c.get("direction") if c.get("direction") in (-1, 1) else None
-        value = (c.get("flag_value") or "").strip().lower() or None
+            else:
+                log(f"scholar: skipped new flag {name} (incomplete, or the claim gives no direction): {text[:120]}")
         if flag and flag.get("value_type") != "category":
             value = None
+        if flag and flag.get("value_type") == "category" and flag.get("options") and value not in flag["options"]:
+            value = None        # (Scout's own category flags keep their options in flags.py, not the table)
+        # A claim is tied to a flag only when the direction is known and a category claim names a real option.
+        linked = bool(testable and flag and direction and (flag.get("value_type") != "category" or value))
         claim = db.insert("claims", [{
             "text": text[:500], "layer": c.get("layer") if c.get("layer") in LAYERS else None, "testable": testable,
-            "flag_id": flag["id"] if flag and direction else None, "flag_value": value if flag else None,
-            "direction": direction if flag else None,
+            "flag_id": flag["id"] if linked else None, "flag_value": value if linked else None,
+            "direction": direction if linked else None,
             "status": "untested" if testable else "not_testable"}], returning=True)[0]
         db.insert("claim_sources", [{"claim_id": claim["id"], "item_id": item["id"], "quote": quote, "said_at_s": at}])
         known_ids.add(claim["id"])
