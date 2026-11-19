@@ -313,6 +313,7 @@ class Scout:
                     if thumb:
                         row["thumb_path"] = self.db.upload(config.THUMB_BUCKET, f"tiktok/{row['id']}.webp",
                                                            thumb, "image/webp")
+                    row["flags_rule_v"] = None   # metadata may be new (post time, length): recompute the rule flags
                     self.db.upsert("videos", [row], on_conflict="id")
                     self.db.insert("video_metrics", [{"video_id": row["id"], **{k: row[k] for k in METRIC_KEYS}}])
                     self.ensure_creator(row["creator"])

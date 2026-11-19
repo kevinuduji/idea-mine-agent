@@ -121,10 +121,13 @@ def claim_result(claim, mine, exclude=None):
     r = compare([mine["ratio"][k] for k, fl in followed.items() if fl],
                 [mine["ratio"][k] for k, fl in followed.items() if not fl])
     if r["verdict"] == "too_few":
-        r["text"] = ("None of your settled posts can be checked against this yet." if not r["n_yes"] + r["n_no"] else
-                     f"All {r['n_yes']} of your settled posts that can be checked follow it, so there's nothing to "
-                     "compare yet." if r["n_yes"] else
-                     f"None of your settled posts follows it yet ({r['n_no']} don't), so there's nothing to compare.")
+        n = r["n_yes"] + r["n_no"]
+        r["text"] = ("None of your settled posts can be checked against this yet." if not n else
+                     "Only one of your settled posts can be checked against this so far, and it follows it." if n == 1 and r["n_yes"] else
+                     "Only one of your settled posts can be checked against this so far, and it doesn't follow it." if n == 1 else
+                     f"All {n} of your settled posts that can be checked follow it, so there's nothing to compare yet."
+                     if r["n_yes"] else
+                     f"None of your settled posts follows it yet ({n} don't), so there's nothing to compare.")
     else:
         r["text"] = (f"On your posts: {r['n_yes']} that follow it got {r['yes_x']:g}x your median views vs "
                      f"{r['no_x']:g}x for the {r['n_no']} that don't. {WORDS[r['verdict']]} "
@@ -165,7 +168,9 @@ def flag_result(flag, mine):
     comparable = [r for r in results if r["verdict"] != "too_few"]
     if not comparable:
         return {"verdict": "too_few", "effect": None, "n": 0,
-                "text": f"All {len(vals)} of your settled posts have the same value, so there's nothing to compare yet."}
+                "text": "Only one of your settled posts has this flag so far, so there's nothing to compare yet."
+                        if len(vals) == 1 else
+                        f"All {len(vals)} of your settled posts have the same value, so there's nothing to compare yet."}
     best = max(comparable, key=lambda r: (abs(math.log(r["effect"])) if r["effect"] > 0 else 0, r["weight"]))
     verdict = {"works": "helps", "backfires": "hurts", "no_difference": "no_difference"}[best["verdict"]]
     return {"verdict": verdict, "effect": best["effect"], "n": min(best["n_yes"], best["n_no"]),
