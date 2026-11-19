@@ -1,0 +1,27 @@
+name: probe-youtube
+
+# One-off network probe for the Scholar: can GitHub-hosted runners read the expert sources
+# (YouTube listings, RSS, captions; podcast audio; newsletter feeds)? The report is printed to the log.
+
+on:
+  push:
+    branches: [main]
+    paths: ["probe/youtube.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install "yt-dlp[default,curl-cffi]" requests youtube-transcript-api
+      - name: Probe
+        run: python probe/probe_youtube.py
