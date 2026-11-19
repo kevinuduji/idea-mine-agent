@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "run = daily watchlist run; queue = only what's queued (the MCP server's collect_* tools use this)"
+        description: "run = daily watchlist run; queue = only what's queued (the MCP server's collect_* tools use this); analyze = only the Analyst"
         type: choice
-        options: [run, queue, dry-run, import, flags]
+        options: [run, queue, dry-run, import, flags, analyze]
         default: run
       urls:
         description: "TikTok URLs to collect now, space-separated (empty = normal watchlist run)"
@@ -80,6 +80,9 @@ jobs:
       - name: Candidate flags
         if: ${{ !cancelled() }}
         run: python -m scout.flags --trigger "${{ github.event_name }}"
+      - name: Analyst (flag ranking; daily, flags and analyze runs only)
+        if: ${{ !cancelled() }}
+        run: python -m scout.analyst --trigger "${{ github.event_name }}"
       - name: Upload dry-run report
         if: always()
         uses: actions/upload-artifact@v4

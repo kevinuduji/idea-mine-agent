@@ -53,7 +53,8 @@ function buildServer() {
         "Scout collects TikTok videos (metadata, transcript, thumbnail and candidate flags) into Kevin's Idea Mine " +
         "database every morning, and on demand through the collect_* tools. outlier_score = views divided by the " +
         "creator's median views, so 3 means three times their usual. Collection runs on GitHub Actions and takes a " +
-        'few minutes; scout_status shows progress, and get_video shows the result.',
+        'few minutes; scout_status shows progress, and get_video shows the result. Every night the Analyst ranks ' +
+        'which candidate flags separate outliers from flops; get_flag_ranking shows it.',
     },
   )
 
@@ -117,6 +118,17 @@ function buildServer() {
   }, ({ video }) =>
     run(sql`select private.mcp_video(${video}::text) as r`,
       { found: false, next: 'Scout does not have this video yet. Call collect_video with its link.' }))
+
+  server.registerTool('get_flag_ranking', {
+    title: 'Get the flag ranking',
+    description:
+      "The Analyst's latest ranking of candidate flags: which ones separate outliers (2x+ the creator's median views) " +
+      'from flops (below it), with evidence like "true in 72% of outliers vs 31% of flops", a verdict for the night ' +
+      '(signal, weak, noise, too_few) and each flag\'s status (candidate, core, retired). Flags with too little data ' +
+      'are left out unless include_all is true.',
+    inputSchema: { include_all: z.boolean().optional().describe('Also list flags with too little data (default false)') },
+    annotations: READ,
+  }, ({ include_all }) => run(sql`select private.mcp_flag_ranking(${include_all ?? false}::boolean) as r`))
 
   server.registerTool('scout_status', {
     title: 'Scout status',

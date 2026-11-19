@@ -6,3 +6,4 @@ numpy
 av
 faster-whisper>=1.1,<2
 playwright                  # hashtag pages only; Chromium is installed on demand
+scipy>=1.11,<2              # Analyst statistics (Mann-Whitney, Fisher)

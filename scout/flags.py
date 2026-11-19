@@ -347,8 +347,9 @@ def main(argv=None):
 
     from .run import resolve_mode
     from .supa import Supabase
-    if resolve_mode(args.trigger)[0] == "dry-run":
-        print("flags: dry run, skipping", flush=True)
+    mode = resolve_mode(args.trigger)[0]
+    if mode in ("dry-run", "analyze"):
+        print(f"flags: {mode} run, skipping", flush=True)
         return 0
     try:
         db = Supabase(config.SUPABASE_URL, config.SUPABASE_KEY)

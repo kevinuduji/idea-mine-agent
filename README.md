@@ -6,7 +6,7 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 |---|---|---|
 | Scout: daily TikTok collection + candidate flags into Supabase | M1 | live |
 | MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `scout_status`) | M2 | live |
-| Analyst | M3 | planned |
+| Analyst: nightly flag ranking (part 1); LLM-proposed flags and Scholar claims next | M3 | in progress |
 | Post Mortem | M4 | planned |
 
 ## Scout
@@ -35,6 +35,7 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | Stop or move the daily run | `select cron.unschedule('scout-daily');` or re-run `cron.schedule('scout-daily', '<new cron>', ...)` |
 | Test without Supabase | first line of `scout/run.txt` = `dry-run` (report lands in the run's `scout-out` artifact) |
 | Only (re)compute flags | first line = `flags` |
+| Only rerun the Analyst | first line = `analyze`, or `select private.dispatch_scout('analyze', 'sql');` |
 | Load the old transcriber data | first line = `import` (95 transcripts from `seed/transcripts_db.json`) |
 | Watch a creator or hashtag | `insert into watchlist (kind, value) values ('creator', 'handle')` or `('hashtag', 'tag')` |
 | Locally | `pip install -r requirements.txt`, set `SUPABASE_URL` + `SUPABASE_SECRET_KEY`, `python -m scout.run` |
@@ -47,6 +48,20 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | Supabase database | 500 MB | text + metadata only; worker stops collecting at 450 MB (`scout_usage()`) |
 | Supabase storage | 1 GB | one ~10 KB thumbnail per video, no MP4s; stops at 900 MB |
 | Supabase pausing | 7 idle days | daily writes keep it active |
+
+## Analyst (M3, part 1: flag ranking)
+
+`scout/analyst.py` runs after every daily run (and in `flags` / `analyze` runs). For each flag it compares **outliers** (2x+ their creator's median views) with **flops** (below the median), on settled posts (3+ days old, Kevin's own left out):
+
+| Flag type | Comparison | Test |
+|---|---|---|
+| number | median in outliers vs flops | Mann-Whitney |
+| yes/no | share that's true in outliers vs flops | Fisher exact |
+| category (and posting hour, weekday) | each value against the rest; strongest one shown | Fisher exact |
+
+The effect is the rank-biserial correlation (-1 to 1, positive = higher or more common in outliers; for yes/no it's the gap between the two shares). Q-values correct for testing many flags at once. Each night a flag gets a verdict: **signal** (q < 0.10 and |effect| >= 0.20), **noise** (30+ of each group, p >= 0.5, |effect| < 0.10), **too_few** (under 12 outliers or flops) or **weak**. Statuses change only when 3 of the last 5 nights agree: candidate -> core on signal, core -> candidate when it fades, candidate -> retired on noise (archived and still scored).
+
+Results: `analyses` (one row a night), `flag_scores` (one row per flag a night), `flag_ranking` (latest night), `flags.status` / `importance`, and the `get_flag_ranking` tool.
 
 ## MCP server (M2)
 
@@ -63,6 +78,7 @@ Scout as tools in Claude, through a custom connector. It's a Supabase Edge Funct
 | `collect_hashtag` | Lists a hashtag's top posts and collects the 5 most viewed new ones; `watch: true` adds it to the watchlist |
 | `get_new_outliers` | Recent posts with the highest outlier scores (`days`, `min_score`, `limit`, `creator`) |
 | `get_video` | Everything on one post: counts, transcript, hook, flags and the LLM's reasons |
+| `get_flag_ranking` | The Analyst's latest ranking: which flags separate outliers from flops, with evidence and status |
 | `scout_status` | Recent runs, open queue, recent requests and GitHub's replies, totals |
 
 On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos, each labeled by the LLM flags in the same run. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
@@ -73,7 +89,7 @@ On-demand runs are capped at 6 an hour (past that, targets wait in the queue for
 
 ## Layout
 
-- `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `supa.py` REST client)
+- `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `supa.py` REST client)
 - `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions)
 - `supabase/functions/scout-mcp/` the MCP server (M2)
 - `seed/` export of the old `transcripts.db`

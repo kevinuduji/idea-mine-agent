@@ -417,7 +417,7 @@ def resolve_mode(trigger, mode=None, urls=(), handles=()):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["run", "queue", "dry-run", "import", "flags"])
+    ap.add_argument("--mode", choices=["run", "queue", "dry-run", "import", "flags", "analyze"])
     ap.add_argument("--url", nargs="*", default=[])
     ap.add_argument("--handle", nargs="*", default=[])
     ap.add_argument("--seed", default="seed/transcripts_db.json")
@@ -427,8 +427,8 @@ def main(argv=None):
 
     mode, urls, handles = resolve_mode(args.trigger, args.mode, args.url, args.handle)
     log(f"scout: mode={mode} trigger={args.trigger} urls={len(urls)}")
-    if mode == "flags":
-        log("flags-only run: skipping collection")
+    if mode in ("flags", "analyze"):
+        log(f"{mode}-only run: skipping collection")
         return 0
 
     if mode == "dry-run":
