@@ -213,7 +213,7 @@ class Scout:
                 self._creators_checked.add(handle)
                 have = self.collected_ids([e["id"] for e in entries])
                 fresh = [e["url"] for e in entries if e["id"] not in have][:caps.get(handle) or config.PER_CREATOR]
-                n = self.enqueue(fresh, source="profile")
+                n = self.enqueue(fresh, source="profile", priority=q.get("priority") or 0)  # on-demand stays on top
                 self.db.update("watchlist", {"kind": "creator", "value": handle}, {"last_scouted_at": now()})
                 self.done(q)
                 self.stats["profiles"] += 1
@@ -245,7 +245,8 @@ class Scout:
                 self.save_listing(rows)
                 have = self.collected_ids([r["id"] for r in rows])
                 top = sorted((r for r in rows if r["id"] not in have and r.get("views")), key=lambda r: -r["views"])
-                n = self.enqueue([r["url"] for r in top[:caps.get(tag) or config.PER_CREATOR]], source=f"hashtag:{tag}")
+                n = self.enqueue([r["url"] for r in top[:caps.get(tag) or config.PER_CREATOR]], source=f"hashtag:{tag}",
+                                 priority=q.get("priority") or 0)
                 self.db.update("watchlist", {"kind": "hashtag", "value": tag}, {"last_scouted_at": now()})
                 self.done(q)
                 self.stats["hashtags"] += 1
@@ -307,16 +308,18 @@ class Scout:
         self.stats["imported"] = n
         log(f"imported {n} transcripts from the old transcriber; {queued} queued for metadata + thumbnails")
 
-    def run(self, urls=None):
+    def run(self, urls=None, watchlist=True):
+        """watchlist=False is the on-demand `queue` mode: skip the daily watchlist pass and only work what's
+        queued (collect_video / collect_creator / collect_hashtag from the MCP server queue at priority 10)."""
         self.start()
         try:
             if urls:
                 self.enqueue(urls, source="manual", priority=10)
-            else:
+            elif watchlist:
                 self.maybe_import_seed()
                 log(f"watchlist: {self.db.rpc('enqueue_watchlist') or 0} profiles/hashtags queued")
-                self.process_profiles()
-                self.process_hashtags()
+            self.process_profiles()
+            self.process_hashtags()
             within_limits = self.process_videos()
             self.stats["outliers_updated"] = self.db.rpc("refresh_outliers")
             clean = within_limits and not self.stats["failed"] and not self.stats["source_errors"]
@@ -403,7 +406,7 @@ def resolve_mode(trigger, mode=None, urls=(), handles=()):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["run", "dry-run", "import", "flags"])
+    ap.add_argument("--mode", choices=["run", "queue", "dry-run", "import", "flags"])
     ap.add_argument("--url", nargs="*", default=[])
     ap.add_argument("--handle", nargs="*", default=[])
     ap.add_argument("--seed", default="seed/transcripts_db.json")
@@ -428,7 +431,7 @@ def main(argv=None):
     if mode == "import":
         n, queued = import_seed(db, args.seed)
         log(f"imported {n} transcripts; {queued} queued for metadata + thumbnails")
-    return Scout(db, args.trigger).run(urls=urls or None)
+    return Scout(db, args.trigger).run(urls=urls or None, watchlist=mode != "queue")
 
 
 if __name__ == "__main__":

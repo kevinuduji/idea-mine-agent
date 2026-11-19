@@ -14,8 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
+        description: "run = daily watchlist run; queue = only what's queued (the MCP server's collect_* tools use this)"
         type: choice
-        options: [run, dry-run, import, flags]
+        options: [run, queue, dry-run, import, flags]
         default: run
       urls:
         description: "TikTok URLs to collect now, space-separated (empty = normal watchlist run)"
@@ -37,7 +38,10 @@ jobs:
       SUPABASE_URL: https://vqcumbutmfeyealildby.supabase.co
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       WHISPER_MODEL: small
-      MAX_NEW_VIDEOS: "40"
+      # On-demand (queue) runs stay short: 15 videos and 10 LLM labels, newest first.
+      MAX_NEW_VIDEOS: ${{ inputs.mode == 'queue' && '15' || '40' }}
+      LLM_MAX_VIDEOS: ${{ inputs.mode == 'queue' && '10' || '60' }}
+      LLM_ORDER: ${{ inputs.mode == 'queue' && 'collected_at.desc.nullslast' || 'outlier_score.desc.nullslast' }}
       MY_HANDLES: kevin.metronome   # Kevin's own account: these posts get is_mine = true
       # LLM flags run through Claude Code on Kevin's Claude subscription (token from `claude setup-token`),
       # so there is no API key or API bill. Without the secret, only the free rule flags run.

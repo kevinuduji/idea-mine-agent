@@ -29,6 +29,8 @@ RULE_VERSION = 1
 LLM_VERSION = 1
 LLM_MODEL = os.environ.get("FLAGS_MODEL", "sonnet")
 LLM_MAX_VIDEOS = int(os.environ.get("LLM_MAX_VIDEOS", "60"))
+# Daily runs label the strongest outliers first; on-demand (queue) runs label what was just collected.
+LLM_ORDER = os.environ.get("LLM_ORDER") or "outlier_score.desc.nullslast"
 LLM_BATCH = 8
 CENTRAL = ZoneInfo("America/Chicago")
 
@@ -307,7 +309,7 @@ def run_llm(db, flag_ids):
     if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN"):
         print("LLM flags: skipped (no CLAUDE_CODE_OAUTH_TOKEN secret yet)", flush=True)
         return 0
-    videos = db.select("videos", select=VIDEO_COLS, limit=LLM_MAX_VIDEOS, order="outlier_score.desc.nullslast", **{
+    videos = db.select("videos", select=VIDEO_COLS, limit=LLM_MAX_VIDEOS, order=LLM_ORDER, **{
         "and": f"(or(flags_llm_v.is.null,flags_llm_v.lt.{LLM_VERSION}),transcript.not.is.null,no_speech.is.false)"})
     videos = [v for v in videos if v.get("segments")]
     total = 0
