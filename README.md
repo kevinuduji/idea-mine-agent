@@ -8,6 +8,7 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 | MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `get_flag_ranking`, `get_claims`, `log_my_post`, `get_my_posts`, `scout_status`) | M2 | live |
 | Analyst: nightly flag ranking, Claude-proposed flags, expert claims tested against the data (Scholar) | M3 | live |
 | Post Mortem: Kevin's posts checked at 24h and 72h; claim confidence blends market data with his own posts | M4 | live |
+| Dashboard: [Idea Mine Engine](https://claude.ai/artifact/2rj4BhmXvby3mNQMCV8Xvm) (private claude.ai page; live Supabase queries through Kevin's Supabase connector: totals, top outliers, flag ranking, claims, Scholar reading, his posts and Post Mortems) | | live |
 
 ## Scout
 
