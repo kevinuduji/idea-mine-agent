@@ -145,6 +145,15 @@ class Scout:
         self.stats["queued"] += n
         return n
 
+    def queue_outliers(self):
+        """Listed posts that beat their creator's median but have no transcript yet go to the front of the
+        queue (priority 5, under on-demand requests at 10), so the Analyst learns from what actually worked."""
+        self.db.rpc("refresh_outliers")  # scores from today's listings
+        n = self.db.rpc("enqueue_outliers", p_min_score=config.OUTLIER_MIN_SCORE,
+                        p_limit=config.OUTLIERS_PER_RUN, p_priority=5) or 0
+        self.stats["outliers_queued"] = n
+        log(f"outliers: {n} uncollected posts at {config.OUTLIER_MIN_SCORE:g}x+ go first")
+
     def collected_ids(self, ids):
         if not ids:
             return set()
@@ -320,6 +329,8 @@ class Scout:
                 log(f"watchlist: {self.db.rpc('enqueue_watchlist') or 0} profiles/hashtags queued")
             self.process_profiles()
             self.process_hashtags()
+            if watchlist and not urls:
+                self.queue_outliers()
             within_limits = self.process_videos()
             self.stats["outliers_updated"] = self.db.rpc("refresh_outliers")
             clean = within_limits and not self.stats["failed"] and not self.stats["source_errors"]

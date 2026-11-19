@@ -15,7 +15,7 @@ Runs on GitHub Actions every morning (`.github/workflows/scout.yml`). The clock 
 
 1. Queues every active `watchlist` row (creators, hashtags) in `scrape_queue`.
 2. Lists each creator's latest 30 posts with yt-dlp, refreshes their counts (`video_metrics` keeps daily snapshots) and the creator's median views.
-3. Queues the newest uncollected posts (`max_per_run` per creator, 40 per run total).
+3. Queues the newest uncollected posts (`max_per_run` per creator), then puts up to 25 uncollected outliers (2x+ their creator's median, highest first) ahead of them, so the Analyst learns from what actually worked. 40 collected per run.
 4. For each queued post: page JSON for metadata, TikTok's own captions when present (else download + faster-whisper `small`), a 360px WebP thumbnail in the `thumbnails` bucket, and scriptbreak's breakdown (hook, first sentence, ending, words, wpm). The MP4 is deleted right after.
 5. Recomputes `outlier_score = views / creator median` (median of posts at least 3 days old).
 
