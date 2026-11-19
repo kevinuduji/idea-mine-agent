@@ -316,6 +316,10 @@ def run_llm(db, flag_ids):
             print(f"LLM flags: stopping this run ({str(e)[:200]})", flush=True)
             break
         rows, done = llm_rows(judged, batch, flag_ids)
+        for j in judged[:3]:  # a few labels per batch in the log, for spot checks
+            print(f"   {j.get('id')}: topic={j.get('topic')!r} hook={j.get('hook_type')} contrarian={j.get('contrarian_level')} "
+                  f"specific={j.get('specificity')} payoff={j.get('promised_payoff')} loops={j.get('open_loops')} "
+                  f"cta={j.get('cta_type')} | {str(j.get('evidence'))[:90]}", flush=True)
         db.upsert("video_flags", rows, on_conflict="video_id,flag_id")
         db.update_in("videos", "id", done, {"flags_llm_v": LLM_VERSION})
         total += len(done)

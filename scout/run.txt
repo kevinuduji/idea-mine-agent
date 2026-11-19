@@ -1,2 +1,2 @@
-run
-# 2026-11-19: manual run, the 10:41 UTC schedule did not fire
+flags
+# 2026-11-19: backfill flags now that the tables and the Claude token are in
