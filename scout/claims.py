@@ -7,9 +7,13 @@ A claim tied to a flag takes that flag's latest within-creator result:
   untested       no flag yet, too little data, or no clear gap yet   0.30 (an expert claim's starting point)
   not_testable   needs visuals, audio or account data Scout doesn't collect
 For a claim about one value of a category flag (hook_type = question), that value's own result is used.
+
+That is the market confidence. The stored confidence blends it with Kevin's own posts (scout/personal.py): his
+settled posts that follow the claim against the ones that don't, counting for more as he posts more.
 """
 from datetime import datetime, timezone
 
+from . import personal
 from .analyst import verdict
 
 CONFIDENCE = {"supported": 0.70, "supported_core": 0.85, "contradicted": 0.10, "no_difference": 0.15,
@@ -56,8 +60,10 @@ def judge(claim, score, flag):
     return "untested", CONFIDENCE["untested"], line + f": the data {lean} but isn't clear yet."
 
 
-def test_claims(db, analysis_id=None, log=print):
-    claims = db.select("claims", select="id,testable,flag_id,flag_value,direction,status,confidence,evidence")
+def test_claims(db, analysis_id=None, log=print, mine=None):
+    claims = db.select("claims", select="id,testable,flag_id,flag_value,direction,status,confidence,evidence,"
+                                        "market_confidence,mine_verdict,mine_follow,mine_against,mine_effect,"
+                                        "mine_weight,mine_evidence")
     if not claims:
         return {}
     if analysis_id is None:
@@ -69,12 +75,31 @@ def test_claims(db, analysis_id=None, log=print):
                                                  "evidence,detail", analysis_id=f"eq.{analysis_id}"):
             scores[r["flag_id"]] = r
     flags = {f["id"]: f for f in db.select("flags", select="id,name,status")}
-    counts = {}
+    if mine is None:
+        mine = personal.load(db)
+    counts, moved = {}, 0
+    stamp = datetime.now(timezone.utc).isoformat()
     for c in claims:
         status, conf, evidence = judge(c, scores.get(c.get("flag_id")), flags.get(c.get("flag_id")))
         counts[status] = counts.get(status, 0) + 1
-        if (status, round(conf, 2), evidence) != (c["status"], round(float(c["confidence"]), 2), c.get("evidence")):
-            db.update("claims", {"id": c["id"]}, {"status": status, "confidence": conf, "evidence": evidence,
-                                                  "updated_at": datetime.now(timezone.utc).isoformat()})
-    log("claims: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())))
+        mr = personal.claim_result(c, mine)
+        final = personal.combine(conf, mr)
+        moved += final != round(conf, 2)
+        new = {"status": status, "confidence": final, "market_confidence": round(conf, 2), "evidence": evidence,
+               "mine_verdict": mr and mr["verdict"], "mine_follow": mr and mr["n_yes"], "mine_against": mr and mr["n_no"],
+               "mine_effect": mr and mr["effect"], "mine_weight": mr and mr["weight"], "mine_evidence": mr and mr["text"]}
+        if any(_same(c.get(k), v) is False for k, v in new.items()):
+            db.update("claims", {"id": c["id"]}, {**new, "updated_at": stamp})
+    log("claims: " + ", ".join(f"{n} {k}" for k, n in sorted(counts.items())) +
+        f"; your posts moved {moved} of {len(claims)}")
     return counts
+
+
+def _same(a, b):
+    """Stored vs new value, with numbers compared at 3 decimals (the database returns them as numbers or text)."""
+    if isinstance(b, (int, float)) and not isinstance(b, bool) and a is not None:
+        try:
+            return round(float(a), 3) == round(float(b), 3)
+        except (TypeError, ValueError):
+            return False
+    return a == b

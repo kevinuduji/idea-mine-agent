@@ -95,6 +95,7 @@ class Scout:
         self.run_id = None
         self.t0 = time.time()
         self._creators_checked = set()
+        self._mine = None
 
     # ----- bookkeeping -----
 
@@ -173,9 +174,10 @@ class Scout:
         """Upsert counts for listed posts (never touches transcript columns) and snapshot metrics."""
         stamp = now()
         rows = []
+        mine = self.my_handles()
         for e in entries:
             r = {k: e.get(k) for k in META_KEYS}
-            r.update(platform="tiktok", metrics_at=stamp)
+            r.update(platform="tiktok", metrics_at=stamp, is_mine=(e.get("creator") or "").lower() in mine)
             if followers is not None:
                 r["creator_followers"] = followers
             rows.append(r)
@@ -201,6 +203,29 @@ class Scout:
         except Exception as e:  # noqa: BLE001
             log(f"   median for @{handle} failed: {str(e)[:120]}")
 
+    def my_handles(self):
+        """Kevin's accounts: the MY_HANDLES env var plus the my_accounts table (Post Mortem)."""
+        if self._mine is None:
+            self._mine = set(config.MY_HANDLES)
+            try:
+                self._mine |= {r["handle"].lower() for r in self.db.select("my_accounts", select="handle")}
+            except Exception:  # noqa: BLE001 - table not there yet
+                pass
+        return self._mine
+
+    def queue_my_profile(self, always=False):
+        """Before Post Mortem checks, refresh Kevin's own listing: his median views and follower count."""
+        try:
+            due = always or self.db.select("post_checks", select="post_id", taken_at="is.null",
+                                           due_at=f"lte.{now()}", limit=1) or \
+                self.db.select("my_posts", select="id", status="eq.waiting", limit=1)
+        except Exception:  # noqa: BLE001 - Post Mortem tables not there yet
+            return
+        if due:
+            n = self.db.rpc("enqueue", p_urls=[f"https://www.tiktok.com/@{h}" for h in sorted(self.my_handles())],
+                            p_kind="profile", p_source="postmortem", p_priority=10)
+            log(f"post mortem: your profile queued for a fresh median ({n or 0} new)")
+
     # ----- handlers -----
 
     def process_profiles(self):
@@ -221,8 +246,13 @@ class Scout:
                 self.save_listing(entries, (stats or {}).get("followers"))
                 self._creators_checked.add(handle)
                 have = self.collected_ids([e["id"] for e in entries])
-                fresh = [e["url"] for e in entries if e["id"] not in have][:caps.get(handle) or config.PER_CREATOR]
-                n = self.enqueue(fresh, source="profile", priority=q.get("priority") or 0)  # on-demand stays on top
+                fresh = [e["url"] for e in entries if e["id"] not in have]
+                if handle.lower() in self.my_handles():
+                    # Kevin's own posts are all collected: they're the baseline Post Mortem compares against.
+                    n = self.enqueue(fresh, source="profile", priority=8)
+                else:
+                    n = self.enqueue(fresh[:caps.get(handle) or config.PER_CREATOR], source="profile",
+                                     priority=q.get("priority") or 0)  # on-demand stays on top
                 self.db.update("watchlist", {"kind": "creator", "value": handle}, {"last_scouted_at": now()})
                 self.done(q)
                 self.stats["profiles"] += 1
@@ -317,9 +347,12 @@ class Scout:
         self.stats["imported"] = n
         log(f"imported {n} transcripts from the old transcriber; {queued} queued for metadata + thumbnails")
 
-    def run(self, urls=None, watchlist=True):
+    def run(self, urls=None, watchlist=True, postmortem=False):
         """watchlist=False is the on-demand `queue` mode: skip the daily watchlist pass and only work what's
-        queued (collect_video / collect_creator / collect_hashtag from the MCP server queue at priority 10)."""
+        queued (collect_video / collect_creator / collect_hashtag from the MCP server queue at priority 10).
+        postmortem=True is the hourly Post Mortem run: Kevin's profile, a few queued videos, then the checks due.
+        Every mode ends by taking the Post Mortem checks that are due (scout/postmortem.py)."""
+        from . import postmortem as pm
         self.start()
         try:
             if urls:
@@ -327,11 +360,14 @@ class Scout:
             elif watchlist:
                 self.maybe_import_seed()
                 log(f"watchlist: {self.db.rpc('enqueue_watchlist') or 0} profiles/hashtags queued")
+            self.queue_my_profile(always=postmortem)
             self.process_profiles()
-            self.process_hashtags()
+            if not postmortem:
+                self.process_hashtags()
             if watchlist and not urls:
                 self.queue_outliers()
             within_limits = self.process_videos()
+            self.stats["post_checks"] = len(pm.take_checks(self.db, log))
             self.stats["outliers_updated"] = self.db.rpc("refresh_outliers")
             clean = within_limits and not self.stats["failed"] and not self.stats["source_errors"]
             self.finish("ok" if clean else "partial")  # gone (deleted/private) posts alone don't count
@@ -417,7 +453,7 @@ def resolve_mode(trigger, mode=None, urls=(), handles=()):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--mode", choices=["run", "queue", "dry-run", "import", "flags", "analyze"])
+    ap.add_argument("--mode", choices=["run", "queue", "dry-run", "import", "flags", "analyze", "postmortem"])
     ap.add_argument("--url", nargs="*", default=[])
     ap.add_argument("--handle", nargs="*", default=[])
     ap.add_argument("--seed", default="seed/transcripts_db.json")
@@ -442,7 +478,8 @@ def main(argv=None):
     if mode == "import":
         n, queued = import_seed(db, args.seed)
         log(f"imported {n} transcripts; {queued} queued for metadata + thumbnails")
-    return Scout(db, args.trigger).run(urls=urls or None, watchlist=mode != "queue")
+    return Scout(db, args.trigger).run(urls=urls or None, watchlist=mode not in ("queue", "postmortem"),
+                                       postmortem=mode == "postmortem")
 
 
 if __name__ == "__main__":

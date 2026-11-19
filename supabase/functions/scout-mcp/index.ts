@@ -47,7 +47,7 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 
 function buildServer() {
   const server = new McpServer(
-    { name: 'scout', version: '1.1.0' },
+    { name: 'scout', version: '1.2.0' },
     {
       instructions:
         "Scout collects TikTok videos (metadata, transcript, thumbnail and candidate flags) into Kevin's Idea Mine " +
@@ -55,7 +55,9 @@ function buildServer() {
         "creator's median views, so 3 means three times their usual. Collection runs on GitHub Actions and takes a " +
         'few minutes; scout_status shows progress, and get_video shows the result. Every night the Analyst ranks ' +
         'which candidate flags separate outliers from flops (get_flag_ranking), and tests expert claims from ' +
-        'Kallaway, Hormozi, Adrian Per and Ali Abdaal against them (get_claims).',
+        'Kallaway, Hormozi, Adrian Per and Ali Abdaal against them (get_claims). When Kevin says he posted a TikTok, ' +
+        'call log_my_post: Post Mortem checks it 24 and 72 hours after it went up and updates which claims and ' +
+        'flags hold for him (get_my_posts).',
     },
   )
 
@@ -125,8 +127,8 @@ function buildServer() {
     description:
       "The Analyst's latest ranking of candidate flags: which ones separate outliers (2x+ the creator's median views) " +
       'from flops (below it), with evidence like "true in 72% of outliers vs 31% of flops", a verdict for the night ' +
-      '(signal, weak, noise, too_few) and each flag\'s status (candidate, core, retired). Flags with too little data ' +
-      'are left out unless include_all is true.',
+      '(signal, weak, noise, too_few), each flag\'s status (candidate, core, retired) and for_you (Kevin\'s own posts ' +
+      'with and without it). Flags with too little data are left out unless include_all is true.',
     inputSchema: { include_all: z.boolean().optional().describe('Also list flags with too little data (default false)') },
     annotations: READ,
   }, ({ include_all }) => run(sql`select private.mcp_flag_ranking(${include_all ?? false}::boolean) as r`))
@@ -136,7 +138,8 @@ function buildServer() {
     description:
       'Claims the Scholar pulled from Kallaway, Alex Hormozi, Adrian Per and Ali Abdaal (podcasts and newsletters), ' +
       'each with its quote and source, the flag that tests it, and what the data says so far: supported, ' +
-      'contradicted, no_difference, untested or not_testable, with a confidence from 0 to 1.',
+      'contradicted, no_difference, untested or not_testable. confidence (0 to 1) blends that market test with ' +
+      "Kevin's own posts (for_you: his posts that follow the claim against the ones that don't).",
     inputSchema: {
       status: z.enum(['supported', 'contradicted', 'no_difference', 'untested', 'not_testable']).optional()
         .describe('Only claims with this status'),
@@ -146,6 +149,31 @@ function buildServer() {
     annotations: READ,
   }, ({ status, expert, limit }) =>
     run(sql`select private.mcp_claims(${status ?? null}::text, ${expert ?? null}::text, ${limit ?? 30}::int) as r`))
+
+  server.registerTool('log_my_post', {
+    title: 'Log one of my posts',
+    description:
+      "Kevin just posted a TikTok on his own account: start its Post Mortem. Scout collects it now (transcript, " +
+      'flags) and refreshes his profile, then checks views, likes, comments, shares, saves and his follower count ' +
+      '24 and 72 hours after it went up. At 72h the post counts toward which expert claims and flags hold for him, ' +
+      'and their confidence updates. Results: get_my_posts.',
+    inputSchema: {
+      url: z.string().describe('Link to the TikTok post'),
+      note: z.string().optional().describe("Anything worth keeping with it, like the idea or what he's testing"),
+    },
+    annotations: COLLECT,
+  }, ({ url, note }) => run(sql`select private.mcp_log_post(${url}::text, ${note ?? null}::text) as r`))
+
+  server.registerTool('get_my_posts', {
+    title: 'Get my Post Mortems',
+    description:
+      "Kevin's logged posts with their checks (when logged, and 24h and 72h after posting) and Post Mortem reports: " +
+      'views against his median, engagement against his usual, followers gained per 1,000 views, and at 72h the ' +
+      'claims the post followed or went against with their confidence before and after it. Also his baseline ' +
+      '(median views, followers) and the claims his posts have moved the most.',
+    inputSchema: { limit: z.number().int().min(1).max(50).optional().describe('How many posts (default 10)') },
+    annotations: READ,
+  }, ({ limit }) => run(sql`select private.mcp_my_posts(${limit ?? 10}::int) as r`))
 
   server.registerTool('scout_status', {
     title: 'Scout status',

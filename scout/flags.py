@@ -349,6 +349,61 @@ def run_proposed(db):
     return total
 
 
+# ---------- Kevin's own posts (Post Mortem) ----------
+
+def run_mine(db, flag_ids):
+    """Kevin's posts get every LLM flag, the Analyst's and the Scholar's included, so Post Mortem can tell which
+    claims each post followed. His posts are few, so there's no cap."""
+    if not claude.available():
+        print("your posts' flags: skipped (no CLAUDE_CODE_OAUTH_TOKEN or claude CLI)", flush=True)
+        return 0
+    mine = [v for v in db.select("videos", select=VIDEO_COLS + ",flags_llm_v", is_mine="is.true",
+                                 transcript="not.is.null", no_speech="is.false") if v.get("segments")]
+    if not mine:
+        return 0
+    base, extra = 0, 0
+    todo = [v for v in mine if (v.get("flags_llm_v") or 0) < LLM_VERSION]
+    for i in range(0, len(todo), LLM_BATCH):
+        batch = todo[i:i + LLM_BATCH]
+        try:
+            judged = claude_judge([llm_payload(v) for v in batch])
+        except Exception as e:  # noqa: BLE001
+            print(f"your posts' flags: stopping this run ({str(e)[:200]})", flush=True)
+            return base
+        rows, done = llm_rows(judged, batch, flag_ids)
+        db.upsert("video_flags", rows, on_conflict="video_id,flag_id")
+        db.update_in("videos", "id", done, {"flags_llm_v": LLM_VERSION})
+        base += len(done)
+    flags = proposed_flags(db)
+    if flags:
+        ids = [v["id"] for v in mine]
+        have = set()
+        for i in range(0, len(ids), 50):
+            have |= {(r["video_id"], r["flag_id"]) for r in db.select(
+                "video_flags", select="video_id,flag_id", video_id=f"in.({','.join(ids[i:i + 50])})",
+                flag_id=f"in.({','.join(str(f['id']) for f in flags)})")}
+        need = [v for v in mine if any((v["id"], f["id"]) not in have for f in flags)]
+        spec = [{"name": f["name"], "type": f["value_type"], "options": f.get("options"), "definition": f["definition"],
+                 "instructions": f.get("instructions")} for f in flags]
+        schema = proposed_schema(flags)
+        for i in range(0, len(need), LLM_BATCH):
+            batch = need[i:i + LLM_BATCH]
+            try:
+                judged = claude.ask_json(PROPOSED_PROMPT, schema,
+                                         {"flags": spec, "videos": [llm_payload(v) for v in batch]}, model=LLM_MODEL)
+            except Exception as e:  # noqa: BLE001
+                print(f"your posts' flags: stopping this run ({str(e)[:200]})", flush=True)
+                break
+            known = {v["id"] for v in batch}
+            rows = [r for j in judged.get("videos") or [] if str(j.get("id")) in known
+                    for f in flags if (r := proposed_value_row(str(j["id"]), f, j.get(f["name"])))]
+            db.upsert("video_flags", rows, on_conflict="video_id,flag_id")
+            extra += len({r["video_id"] for r in rows})
+    if base or extra:
+        print(f"your posts' flags: {base} labeled with the base flags, {extra} with the proposed ones", flush=True)
+    return base + extra
+
+
 # ---------- runner ----------
 
 VIDEO_COLS = "id,title,hashtags,sound_original,duration_s,is_photo,posted_at,transcript,segments,no_speech"
@@ -435,7 +490,8 @@ def main(argv=None):
         raise
     run_rules(db, flag_ids)
     run_llm(db, flag_ids)
-    if mode != "queue":
+    run_mine(db, flag_ids)
+    if mode not in ("queue", "postmortem"):
         run_proposed(db)
     return 0
 

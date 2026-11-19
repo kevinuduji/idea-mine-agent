@@ -5,9 +5,9 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 | Agent | Milestone | Status |
 |---|---|---|
 | Scout: daily TikTok collection + candidate flags into Supabase | M1 | live |
-| MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `scout_status`) | M2 | live |
+| MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `get_flag_ranking`, `get_claims`, `log_my_post`, `get_my_posts`, `scout_status`) | M2 | live |
 | Analyst: nightly flag ranking, Claude-proposed flags, expert claims tested against the data (Scholar) | M3 | live |
-| Post Mortem | M4 | planned |
+| Post Mortem: Kevin's posts checked at 24h and 72h; claim confidence blends market data with his own posts | M4 | live |
 
 ## Scout
 
@@ -36,6 +36,7 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | Test without Supabase | first line of `scout/run.txt` = `dry-run` (report lands in the run's `scout-out` artifact) |
 | Only (re)compute flags | first line = `flags` |
 | Only rerun the Analyst | first line = `analyze`, or `select private.dispatch_scout('analyze', 'sql');` |
+| Take Kevin's due post checks now | `select private.dispatch_scout('postmortem', 'sql');` (the hourly `postmortem-tick` does this on its own) |
 | Load the old transcriber data | first line = `import` (95 transcripts from `seed/transcripts_db.json`) |
 | Watch a creator or hashtag | `insert into watchlist (kind, value) values ('creator', 'handle')` or `('hashtag', 'tag')` |
 | Locally | `pip install -r requirements.txt`, set `SUPABASE_URL` + `SUPABASE_SECRET_KEY`, `python -m scout.run` |
@@ -82,6 +83,26 @@ YouTube is out: GitHub's runners get "Sign in to confirm you're not a bot" for c
 
 Claims are tested nightly against the flag ranking (`scout/claims.py`): **supported** (signal in the claimed direction, confidence 0.70, 0.85 once the flag is core), **contradicted** (signal the other way, 0.10), **no_difference** (0.15), **untested** (no flag yet, too little data, or no clear gap, 0.30) or **not_testable** (needs visuals, audio or account data).
 
+## Post Mortem (M4: Kevin's own posts)
+
+Kevin tells Claude he posted (Scout connector, `log_my_post` with the link). That logs the post (`my_posts`) with three checks (`post_checks`): **start** right away, then **24h** and **72h** after it went up. Scout collects the post (transcript, every flag, the Analyst's and the Scholar's included) and refreshes his profile, so his median views stay current. His whole profile is collected, since his older posts are the baseline each new one is compared with. The hourly pg_cron job `postmortem-tick` starts a `postmortem` Scout run when a check is due; every other run takes due checks too.
+
+Each check records views, likes, comments, shares, saves and his follower count. Reports (`my_posts.report`, `get_my_posts`) show:
+
+| Field | Meaning |
+|---|---|
+| `vs_your_median` | views / his median views (his latest posts that are 3+ days old) |
+| `vs_your_posts_at_24h` / `_72h` | against his other logged posts at the same checkpoint, once 3 exist |
+| `engagement` | likes, comments, shares and saves per 100 views, against his usual |
+| `followers_per_1k_views` | followers gained since the start check per 1,000 views (approximate when posts overlap); tracks the goal of 1,000 followers |
+| `claims` (72h) | the claims the post followed or went against, each with its confidence without and with this post (also written to `evidence`) |
+
+**Verify on Kevin** (`scout/personal.py`). Once a post is 3 days old it counts toward "for you" results. For each claim, his settled posts that follow it (have the flag, more of it than his median, or the named option) are compared with the ones that don't: effect = the followers' median outlier score / the others'. Kevin's posts count for m / (m + 4) of the claim's confidence, where m is the smaller side (1 each = 20%, 4 = 50%, 12 = 75%), so a few posts can't outweigh the market data and his own results take over as they pile up:
+
+`confidence = (1 - weight) x market confidence + weight x target(effect)`, where target runs smoothly from 0.10 (effect 0.80 or less) through 0.20 (no gap) to 0.85 (1.25 or more).
+
+`market_confidence` keeps the Analyst's result; `mine_evidence` explains Kevin's side ("On your posts: 3 that follow it got 1.6x your median views vs 0.7x for the 2 that don't"). Flags get the same split without a confidence (`flags.mine_evidence`, shown as `for_you` in `get_flag_ranking`). Retention and watch time aren't public, so they aren't tracked.
+
 ## MCP server (M2)
 
 Scout as tools in Claude, through a custom connector. It's a Supabase Edge Function (`supabase/functions/scout-mcp`) that wraps the `private.mcp_*` SQL functions (`supabase/migrations/20261119010000_mcp.sql`).
@@ -98,7 +119,9 @@ Scout as tools in Claude, through a custom connector. It's a Supabase Edge Funct
 | `get_new_outliers` | Recent posts with the highest outlier scores (`days`, `min_score`, `limit`, `creator`) |
 | `get_video` | Everything on one post: counts, transcript, hook, flags and the LLM's reasons |
 | `get_flag_ranking` | The Analyst's latest ranking: which flags separate outliers from flops, with evidence and status |
-| `get_claims` | Expert claims with quotes and sources, the flag that tests each, and what the data says so far |
+| `get_claims` | Expert claims with quotes and sources, the flag that tests each, what the market data says (`market_confidence`) and what Kevin's posts say (`for_you`) |
+| `log_my_post` | Kevin just posted: starts the post's Post Mortem (collects it now, checks at 24h and 72h) |
+| `get_my_posts` | His logged posts with their checks and reports, his baseline, and the claims his posts moved most |
 | `scout_status` | Recent runs, open queue, recent requests and GitHub's replies, totals |
 
 On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos, each labeled by the LLM flags in the same run. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
@@ -109,8 +132,8 @@ On-demand runs are capped at 6 an hour (past that, targets wait in the queue for
 
 ## Layout
 
-- `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `proposer.py` Claude-proposed flags, `scholar.py` expert claims, `claims.py` claim tests, `claude.py` Claude Code helper, `supa.py` REST client)
-- `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions)
+- `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `proposer.py` Claude-proposed flags, `scholar.py` expert claims, `claims.py` claim tests, `postmortem.py` Kevin's post checks and reports, `personal.py` what holds for him, `claude.py` Claude Code helper, `supa.py` REST client)
+- `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions, Post Mortem)
 - `supabase/functions/scout-mcp/` the MCP server (M2)
 - `seed/` export of the old `transcripts.db`
 - `probe/` blocking tests (TikTok works from GitHub runners; YouTube captions don't)

@@ -6,6 +6,8 @@ name: scout
 # pg_cron job `scout-daily` calls workflow_dispatch at 10:41 UTC (supabase/migrations/20261119000000_cron.sql).
 # Also starts when scout/run.txt changes on main (first line = mode: run | dry-run | import | flags;
 # URL lines get collected now), or from the Actions tab with "Run workflow".
+# Post Mortem: the hourly pg_cron job `postmortem-tick` starts a `postmortem` run when one of Kevin's logged posts
+# is due a 24h or 72h check (supabase/migrations/20261119080000_post_mortem.sql).
 
 on:
   push:
@@ -14,9 +16,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "run = daily watchlist run; queue = only what's queued (the MCP server's collect_* tools use this); analyze = only the Analyst"
+        description: "run = daily watchlist run; queue = only what's queued (the MCP server's collect_* tools use this); analyze = only the Analyst; postmortem = Kevin's due post checks"
         type: choice
-        options: [run, queue, dry-run, import, flags, analyze]
+        options: [run, queue, dry-run, import, flags, analyze, postmortem]
         default: run
       urls:
         description: "TikTok URLs to collect now, space-separated (empty = normal watchlist run)"
@@ -39,9 +41,10 @@ jobs:
       SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
       WHISPER_MODEL: small
       # On-demand (queue) runs stay short: 15 videos, all LLM-labeled (newest first, so the requested ones are included).
-      MAX_NEW_VIDEOS: ${{ inputs.mode == 'queue' && '15' || '40' }}
-      LLM_MAX_VIDEOS: ${{ inputs.mode == 'queue' && '15' || '60' }}
-      LLM_ORDER: ${{ inputs.mode == 'queue' && 'collected_at.desc.nullslast' || 'outlier_score.desc.nullslast' }}
+      # Post Mortem runs are shorter still: Kevin's profile, up to 5 queued videos, then his checks.
+      MAX_NEW_VIDEOS: ${{ inputs.mode == 'queue' && '15' || inputs.mode == 'postmortem' && '5' || '40' }}
+      LLM_MAX_VIDEOS: ${{ inputs.mode == 'queue' && '15' || inputs.mode == 'postmortem' && '5' || '60' }}
+      LLM_ORDER: ${{ (inputs.mode == 'queue' || inputs.mode == 'postmortem') && 'collected_at.desc.nullslast' || 'outlier_score.desc.nullslast' }}
       MY_HANDLES: kevin.metronome   # Kevin's own account: these posts get is_mine = true
       # LLM flags run through Claude Code on Kevin's Claude subscription (token from `claude setup-token`),
       # so there is no API key or API bill. Without the secret, only the free rule flags run.
@@ -83,6 +86,9 @@ jobs:
       - name: Analyst (flag ranking; daily, flags and analyze runs only)
         if: ${{ !cancelled() }}
         run: python -m scout.analyst --trigger "${{ github.event_name }}"
+      - name: Post Mortem (Kevin's posts at 24h and 72h, and which flags and claims hold for him)
+        if: ${{ !cancelled() }}
+        run: python -m scout.postmortem --trigger "${{ github.event_name }}"
       - name: Upload dry-run report
         if: always()
         uses: actions/upload-artifact@v4
