@@ -1,24 +1,30 @@
 """Analyst (M3), part 1: which candidate flags predict outliers.
 
 Runs after Scout's daily run. For every flag it compares outliers (2x or more their creator's median views) with
-flops (below the creator's median), using settled posts only (3+ days old) and leaving out Kevin's own:
+flops (below the creator's median), using settled posts only (3+ days old) and leaving out Kevin's own.
 
-  number flags    medians in each group, Mann-Whitney test
-  yes/no flags    share that's true in each group, Fisher exact test
-  category flags  each value against the rest (Fisher); the strongest value is the headline
+The comparison happens inside each creator: a creator's outliers against that same creator's flops. Outlier scores
+are relative to each creator's own median, so comparing across creators would mostly pick up creator habits (who
+posts in the morning, who uses hashtags) instead of what made a video beat its creator's usual.
+
+  number flags    rank-biserial correlation within each creator, averaged across creators
+  yes/no flags    the gap between the two shares within each creator, averaged (same scale)
+  category flags  each value against the rest, as a yes/no; the strongest value is the headline
                   (posting hour and weekday are treated as categories)
 
-The effect is the rank-biserial correlation, from -1 to 1. Positive means higher, or more common, in outliers.
-For a yes/no flag it is simply the gap between the two shares (72% vs 31% -> 0.41). P-values are corrected for
-testing many flags at once (Benjamini-Hochberg q-values).
+Creators where the flag never varies, or who have only outliers or only flops, carry no information and are left
+out. The effect runs from -1 to 1 (positive = higher or more common in outliers). P-values come from a permutation
+test that shuffles the outlier/flop labels within each creator (fixed seed, so the same data gives the same answer),
+then Benjamini-Hochberg q-values correct for testing many flags at once.
 
 Each night every flag gets a verdict:
-  signal   q < 0.10 and |effect| >= 0.20
+  signal   q < 0.10, |effect| >= 0.20, and 4+ creators contribute
   noise    30+ outliers and 30+ flops, p >= 0.5 and |effect| < 0.10
-  too_few  under 12 outliers or 12 flops have this flag
+  too_few  under 12 outliers, 12 flops or 4 creators where the flag can be compared
   weak     anything else
 
-Status changes need the same verdict on 3 of the last 5 nights, so one lucky batch can't promote a flag:
+Status changes need the same verdict on 3 of the last 5 nights (same method version), so one lucky batch can't
+promote a flag:
   candidate -> core     signal on 3 of the last 5, pointing the same way
   core -> candidate     signal on at most 1 of the last 5
   candidate -> retired  noise on 3 of the last 5 (archived, still scored)
@@ -28,9 +34,9 @@ import argparse
 import math
 import sys
 from collections import defaultdict
-from statistics import median
 
-from scipy.stats import fisher_exact, mannwhitneyu
+import numpy as np
+from scipy.stats import rankdata
 
 from . import config
 from .supa import Supabase, SupabaseError
@@ -38,6 +44,10 @@ from .supa import Supabase, SupabaseError
 OUTLIER_MIN = 2.0          # outlier: views >= 2x the creator's median
 FLOP_MAX = 1.0             # flop: below the creator's median
 MIN_GROUP = 12
+MIN_CREATORS = 4           # creators where the flag can be compared
+N_PERM = 4999
+SEED = 20261119
+METHOD_VERSION = 2        # 1 = pooled across creators (retired 2026-11-19: confounded by creator habits)
 SIGNAL_Q, SIGNAL_EFFECT = 0.10, 0.20
 NOISE_N, NOISE_P, NOISE_EFFECT = 30, 0.5, 0.10
 MIN_CATEGORY = 8           # a category value needs this many videos (outliers + flops) to be tested
@@ -93,18 +103,41 @@ def value_of(row, vtype):
     return v or None
 
 
-def _shares(a, b):
-    return (sum(a) / len(a) if a else 0.0), (sum(b) / len(b) if b else 0.0)
-
-
-def _fisher(a, b):
-    t1, t2 = sum(a), sum(b)
-    return fisher_exact([[t1, len(a) - t1], [t2, len(b) - t2]])[1]
+def stratified(x, out, creators, rng):
+    """Within-creator comparison of x between outliers (out=True) and flops.
+    Returns (effect, p, n_outliers, n_flops, n_creators, diff) over the creators that carry information, where diff
+    is the weighted average of each creator's (median of outliers - median of flops)."""
+    strata = []
+    for c in np.unique(creators):
+        m = creators == c
+        xs, lab = x[m], out[m]
+        n1 = int(lab.sum())
+        n2 = len(lab) - n1
+        if n1 == 0 or n2 == 0 or np.all(xs == xs[0]):
+            continue
+        strata.append((rankdata(xs), lab, n1, n2, n1 * n2 / (n1 + n2),
+                       float(np.median(xs[lab]) - np.median(xs[~lab]))))
+    if not strata:
+        return None, None, 0, 0, 0, None
+    wsum = sum(st[4] for st in strata)
+    obs = 0.0
+    perm = np.zeros(N_PERM)
+    diff = sum(st[4] * st[5] for st in strata) / wsum
+    for ranks, lab, n1, n2, w, _ in strata:
+        base = n1 * (n1 + 1) / 2
+        obs += w * (2 * (ranks[lab].sum() - base) / (n1 * n2) - 1)
+        shuffled = rng.permuted(np.tile(lab, (N_PERM, 1)), axis=1)
+        perm += w * (2 * ((shuffled * ranks).sum(axis=1) - base) / (n1 * n2) - 1)
+    obs /= wsum
+    perm /= wsum
+    p = (1 + int(np.sum(np.abs(perm) >= abs(obs) - 1e-12))) / (N_PERM + 1)
+    return float(obs), float(p), sum(st[2] for st in strata), sum(st[3] for st in strata), len(strata), diff
 
 
 def score_flags(rows):
-    """rows: dicts with video_id, outlier_score, flag_id, name, value_type, value_num, value_text.
+    """rows: dicts with video_id, creator, outlier_score, flag_id, name, value_type, value_num, value_text.
     Returns (one score dict per flag, counts by group)."""
+    rng = np.random.default_rng(SEED)
     groups = {}
     by_flag = defaultdict(list)
     meta = {}
@@ -119,7 +152,7 @@ def score_flags(rows):
     for flag_id, frows in sorted(by_flag.items()):
         name, vtype = meta[flag_id]
         kind = "category" if name in AS_CATEGORY else vtype
-        vals = {"outlier": [], "flop": []}
+        vals, outs, creators = [], [], []
         n = 0
         for r in frows:
             v = value_of(r, vtype)
@@ -129,45 +162,56 @@ def score_flags(rows):
                 v = AS_CATEGORY[name](v)
             n += 1
             g = groups[r["video_id"]]
-            if g in vals:
-                vals[g].append(v)
-        a, b = vals["outlier"], vals["flop"]
-        s = {"flag_id": flag_id, "name": name, "kind": kind, "n": n, "n_outliers": len(a), "n_flops": len(b),
+            if g == "typical":
+                continue
+            vals.append(v)
+            outs.append(g == "outlier")
+            creators.append(r.get("creator") or "?")
+        outs, creators = np.array(outs, dtype=bool), np.array(creators)
+        s = {"flag_id": flag_id, "name": name, "kind": kind, "n": n, "n_outliers": 0, "n_flops": 0, "n_creators": 0,
              "effect": None, "p_value": None, "q_value": None, "outlier_value": None, "flop_value": None,
              "evidence": None, "detail": None}
         scores.append(s)
-        if len(a) < MIN_GROUP or len(b) < MIN_GROUP:
-            s["evidence"] = f"too few so far: {len(a)} outliers and {len(b)} flops have it (needs {MIN_GROUP} each)"
-            continue
 
-        if kind == "number":
-            if len(set(a + b)) == 1:
-                s.update(effect=0.0, p_value=1.0)
+        if kind in ("number", "bool"):
+            x = np.array([float(v) for v in vals]) if vals else np.array([])
+            effect, p, n1, n2, nc, diff = stratified(x, outs, creators, rng) if len(x) else (None, None, 0, 0, 0, None)
+            s.update(n_outliers=n1, n_flops=n2, n_creators=nc)
+            if effect is None or n1 < MIN_GROUP or n2 < MIN_GROUP or nc < MIN_CREATORS:
+                s["evidence"] = (f"too few to compare within creators: {n1} outliers and {n2} flops across {nc} "
+                                 f"creators (needs {MIN_GROUP}, {MIN_GROUP} and {MIN_CREATORS})")
+                continue
+            s.update(effect=effect, p_value=p)
+            a, b = x[outs], x[~outs]
+            if kind == "number":
+                ma, mb = float(np.median(a)), float(np.median(b))
+                sign = "+" if diff >= 0 else "-"
+                s.update(outlier_value=fmt(ma, name), flop_value=fmt(mb, name),
+                         evidence=f"outliers run {sign}{fmt(abs(diff), name)} vs the same creator's flops "
+                                  f"({nc} creators; medians {fmt(ma, name)} vs {fmt(mb, name)} overall)")
             else:
-                u, p = mannwhitneyu(a, b, alternative="two-sided")
-                s.update(effect=2 * u / (len(a) * len(b)) - 1, p_value=float(p))
-            ma, mb = median(a), median(b)
-            s.update(outlier_value=fmt(ma, name), flop_value=fmt(mb, name),
-                     evidence=f"median {fmt(ma, name)} in outliers vs {fmt(mb, name)} in flops")
-            tests.append((len(scores) - 1, None, s["p_value"]))
-        elif kind == "bool":
-            pa, pb = _shares(a, b)
-            s.update(effect=pa - pb, p_value=float(_fisher(a, b)), outlier_value=f"{pa:.0%}", flop_value=f"{pb:.0%}",
-                     evidence=f"true in {pa:.0%} of outliers vs {pb:.0%} of flops")
-            tests.append((len(scores) - 1, None, s["p_value"]))
+                pa, pb = float(a.mean()), float(b.mean())
+                s.update(outlier_value=f"{pa:.0%}", flop_value=f"{pb:.0%}",
+                         evidence=f"true: {effect * 100:+.0f} points in outliers vs the same creator's flops "
+                                  f"({nc} creators; {pa:.0%} vs {pb:.0%} overall)")
+            tests.append((len(scores) - 1, None, p))
         else:
             cats = {}
-            for c in sorted(set(a) | set(b)):
-                ia, ib = [x == c for x in a], [x == c for x in b]
-                if sum(ia) + sum(ib) < MIN_CATEGORY:
+            for c in sorted(set(vals)):
+                x = np.array([1.0 if v == c else 0.0 for v in vals])
+                if x.sum() < MIN_CATEGORY:
                     continue
-                pa, pb = _shares(ia, ib)
-                cats[c] = {"outliers": round(pa, 3), "flops": round(pb, 3), "effect": round(pa - pb, 3),
-                           "p": float(_fisher(ia, ib)), "q": None}
-                tests.append((len(scores) - 1, c, cats[c]["p"]))
+                effect, p, n1, n2, nc, _ = stratified(x, outs, creators, rng)
+                if effect is None or n1 < MIN_GROUP or n2 < MIN_GROUP or nc < MIN_CREATORS:
+                    continue
+                cats[c] = {"outliers": round(float(x[outs].mean()), 3), "flops": round(float(x[~outs].mean()), 3),
+                           "effect": round(effect, 3), "p": p, "q": None, "n_outliers": n1, "n_flops": n2,
+                           "creators": nc}
+                tests.append((len(scores) - 1, c, p))
             s["detail"] = cats
             if not cats:
-                s["evidence"] = f"no single value is common enough yet (needs {MIN_CATEGORY} videos)"
+                s["evidence"] = (f"no value can be compared within {MIN_CREATORS}+ creators yet "
+                                 f"(needs {MIN_CATEGORY}+ videos and {MIN_GROUP} outliers and flops)")
 
     qs = bh([t[2] for t in tests]) if tests else []
     for (i, cat, _), q in zip(tests, qs):
@@ -180,8 +224,10 @@ def score_flags(rows):
         if s["kind"] == "category" and s["detail"]:
             c, d = min(s["detail"].items(), key=lambda kv: (kv[1]["q"], -abs(kv[1]["effect"])))
             s.update(effect=d["effect"], p_value=d["p"], q_value=d["q"], outlier_value=f"{d['outliers']:.0%}",
-                     flop_value=f"{d['flops']:.0%}",
-                     evidence=f"{c} in {d['outliers']:.0%} of outliers vs {d['flops']:.0%} of flops")
+                     flop_value=f"{d['flops']:.0%}", n_outliers=d["n_outliers"], n_flops=d["n_flops"],
+                     n_creators=d["creators"],
+                     evidence=f"{c}: {d['effect'] * 100:+.0f} points in outliers vs the same creator's flops "
+                              f"({d['creators']} creators; {d['outliers']:.0%} vs {d['flops']:.0%} overall)")
         s["verdict"] = verdict(s)
     counts = defaultdict(int)
     for g in groups.values():
@@ -190,7 +236,8 @@ def score_flags(rows):
 
 
 def verdict(s):
-    if s["n_outliers"] < MIN_GROUP or s["n_flops"] < MIN_GROUP or s["effect"] is None:
+    if (s["effect"] is None or s["n_outliers"] < MIN_GROUP or s["n_flops"] < MIN_GROUP
+            or s.get("n_creators", 0) < MIN_CREATORS):
         return "too_few"
     e, q, p = abs(s["effect"]), s["q_value"], s["p_value"]
     if q is not None and q < SIGNAL_Q and e >= SIGNAL_EFFECT:
@@ -228,7 +275,7 @@ def fetch_all(db, table, select, order, page=1000):
 
 
 def analyze(db, trigger="local"):
-    rows = fetch_all(db, "analyst_rows", "video_id,outlier_score,flag_id,name,value_type,value_num,value_text",
+    rows = fetch_all(db, "analyst_rows", "video_id,creator,outlier_score,flag_id,name,value_type,value_num,value_text",
                      "video_id,flag_id")
     scores, counts = score_flags(rows)
     signals = sorted((s for s in scores if s["verdict"] == "signal"), key=lambda s: -abs(s["effect"]))
@@ -236,18 +283,20 @@ def analyze(db, trigger="local"):
                f"{counts.get('flop', 0)} flops. " +
                (f"Signals: {', '.join(s['name'] for s in signals)}." if signals else "No flag has a clear signal yet."))
     analysis = db.insert("analyses", [{
-        "trigger": trigger, "n_videos": sum(counts.values()), "n_outliers": counts.get("outlier", 0),
+        "trigger": trigger, "method_version": METHOD_VERSION, "n_videos": sum(counts.values()), "n_outliers": counts.get("outlier", 0),
         "n_flops": counts.get("flop", 0), "n_typical": counts.get("typical", 0), "summary": summary,
-        "settings": {"outlier_min": OUTLIER_MIN, "flop_max": FLOP_MAX, "min_group": MIN_GROUP, "signal_q": SIGNAL_Q,
+        "settings": {"outlier_min": OUTLIER_MIN, "flop_max": FLOP_MAX, "min_group": MIN_GROUP,
+                     "min_creators": MIN_CREATORS, "permutations": N_PERM, "seed": SEED, "signal_q": SIGNAL_Q,
                      "signal_effect": SIGNAL_EFFECT, "history": HISTORY, "needed": NEEDED}}], returning=True)[0]
     db.insert("flag_scores", [{
         "analysis_id": analysis["id"], "flag_id": s["flag_id"], "n": s["n"], "n_outliers": s["n_outliers"],
-        "n_flops": s["n_flops"], "effect": _num(s["effect"]), "p_value": _num(s["p_value"]),
+        "n_flops": s["n_flops"], "n_creators": s["n_creators"], "effect": _num(s["effect"]), "p_value": _num(s["p_value"]),
         "q_value": _num(s["q_value"]), "outlier_value": s["outlier_value"], "flop_value": s["flop_value"],
         "evidence": s["evidence"], "verdict": s["verdict"], "detail": s["detail"]} for s in scores])
 
     # Status changes look at this night plus the previous ones.
-    recent_ids = [a["id"] for a in db.select("analyses", select="id", order="id.desc", limit=HISTORY)]
+    recent_ids = [a["id"] for a in db.select("analyses", select="id", order="id.desc", limit=HISTORY,
+                                             method_version=f"eq.{METHOD_VERSION}")]
     history = defaultdict(list)
     for r in db.select("flag_scores", select="analysis_id,flag_id,verdict,effect",
                        analysis_id=f"in.({','.join(map(str, recent_ids))})", order="analysis_id.desc"):

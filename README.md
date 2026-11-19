@@ -51,15 +51,15 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 
 ## Analyst (M3, part 1: flag ranking)
 
-`scout/analyst.py` runs after every daily run (and in `flags` / `analyze` runs). For each flag it compares **outliers** (2x+ their creator's median views) with **flops** (below the median), on settled posts (3+ days old, Kevin's own left out):
+`scout/analyst.py` runs after every daily run (and in `flags` / `analyze` runs). For each flag it compares **outliers** (2x+ their creator's median views) with **flops** (below the median), on settled posts (3+ days old, Kevin's own left out), **inside each creator**: a creator's outliers against that same creator's flops. Outlier scores are relative to each creator's median, so pooling creators mostly picks up creator habits (method 1 did, and its first "signal" was morning posts, from five creators who always post in the morning).
 
-| Flag type | Comparison | Test |
-|---|---|---|
-| number | median in outliers vs flops | Mann-Whitney |
-| yes/no | share that's true in outliers vs flops | Fisher exact |
-| category (and posting hour, weekday) | each value against the rest; strongest one shown | Fisher exact |
+| Flag type | Within-creator comparison |
+|---|---|
+| number | rank-biserial correlation, averaged across creators; evidence shows the typical gap ("outliers run +0.3 words/s vs the same creator's flops") |
+| yes/no | gap between the two shares, averaged across creators |
+| category (and posting hour, weekday) | each value against the rest, as yes/no; the strongest value is shown |
 
-The effect is the rank-biserial correlation (-1 to 1, positive = higher or more common in outliers; for yes/no it's the gap between the two shares). Q-values correct for testing many flags at once. Each night a flag gets a verdict: **signal** (q < 0.10 and |effect| >= 0.20), **noise** (30+ of each group, p >= 0.5, |effect| < 0.10), **too_few** (under 12 outliers or flops) or **weak**. Statuses change only when 3 of the last 5 nights agree: candidate -> core on signal, core -> candidate when it fades, candidate -> retired on noise (archived and still scored).
+The effect runs from -1 to 1 (positive = higher or more common in outliers). P-values come from a permutation test that shuffles outlier/flop labels within each creator (fixed seed), then Benjamini-Hochberg q-values correct for testing many flags. Creators where the flag never varies, or with only outliers or only flops, are left out. Each night a flag gets a verdict: **signal** (q < 0.10, |effect| >= 0.20, 4+ creators), **noise** (30+ of each group, p >= 0.5, |effect| < 0.10), **too_few** (under 12 outliers, 12 flops or 4 creators) or **weak**. Statuses change only when 3 of the last 5 nights (same method version) agree: candidate -> core on signal, core -> candidate when it fades, candidate -> retired on noise (archived and still scored).
 
 Results: `analyses` (one row a night), `flag_scores` (one row per flag a night), `flag_ranking` (latest night), `flags.status` / `importance`, and the `get_flag_ranking` tool.
 
