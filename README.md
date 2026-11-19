@@ -11,7 +11,7 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 
 ## Scout
 
-Runs on GitHub Actions every morning (`.github/workflows/scout.yml`, 10:41 UTC).
+Runs on GitHub Actions every morning (`.github/workflows/scout.yml`). The clock is a Supabase pg_cron job, `scout-daily`, that starts the workflow through GitHub's workflow_dispatch API at 10:41 UTC, because GitHub's own scheduler skipped runs. Its GitHub token (fine-grained, this repo only, Actions read/write, expires after a year) is the Vault secret `github_dispatch_token`.
 
 1. Queues every active `watchlist` row (creators, hashtags) in `scrape_queue`.
 2. Lists each creator's latest 30 posts with yt-dlp, refreshes their counts (`video_metrics` keeps daily snapshots) and the creator's median views.
@@ -30,6 +30,8 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | Want | Do |
 |---|---|
 | Collect specific videos now | Actions > scout > Run workflow, paste URLs; or put URLs in `scout/run.txt` and push |
+| Start a run from Supabase | `select private.dispatch_scout('run');` (or `'dry-run'`, `'flags'`); GitHub's reply is in `net._http_response` (204 = started) |
+| Stop or move the daily run | `select cron.unschedule('scout-daily');` or re-run `cron.schedule('scout-daily', '<new cron>', ...)` |
 | Test without Supabase | first line of `scout/run.txt` = `dry-run` (report lands in the run's `scout-out` artifact) |
 | Only (re)compute flags | first line = `flags` |
 | Load the old transcriber data | first line = `import` (95 transcripts from `seed/transcripts_db.json`) |
@@ -52,6 +54,6 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 ## Layout
 
 - `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `supa.py` REST client)
-- `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed)
+- `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger)
 - `seed/` export of the old `transcripts.db`
 - `probe/` blocking test

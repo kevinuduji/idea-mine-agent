@@ -2,12 +2,12 @@ name: scout
 
 # Daily Scout run: watchlist -> scrape_queue -> videos (metadata, transcript, thumbnail) in Supabase.
 # Candidate flags (scout/flags.py) run after every collection.
+# The daily start comes from Supabase, not GitHub's scheduler (which skipped its first slot):
+# pg_cron job `scout-daily` calls workflow_dispatch at 10:41 UTC (supabase/migrations/20261119000000_cron.sql).
 # Also starts when scout/run.txt changes on main (first line = mode: run | dry-run | import | flags;
 # URL lines get collected now), or from the Actions tab with "Run workflow".
 
 on:
-  schedule:
-    - cron: "41 10 * * *"   # 4:41am Austin in winter (CST), 5:41am in summer (CDT)
   push:
     branches: [main]
     paths: ["scout/run.txt"]
