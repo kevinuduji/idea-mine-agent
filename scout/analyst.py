@@ -347,6 +347,16 @@ def main(argv=None):
                   f"{s['evidence']}", flush=True)
     for c in changes:
         print(f"   status: {c}", flush=True)
+
+    # Expert claims take tonight's results; then Claude may propose new flags to test.
+    from . import claims, proposer
+    say = lambda m: print(f"   {m}", flush=True)  # noqa: E731
+    try:
+        claims.test_claims(db, analysis["id"], log=say)
+    except SupabaseError as e:
+        say(f"claims: skipped ({str(e)[:120]})")
+    if mode in ("run", "analyze"):
+        proposer.maybe_propose(db, log=say)
     return 0
 
 

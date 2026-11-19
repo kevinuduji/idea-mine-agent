@@ -6,7 +6,7 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 |---|---|---|
 | Scout: daily TikTok collection + candidate flags into Supabase | M1 | live |
 | MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `scout_status`) | M2 | live |
-| Analyst: nightly flag ranking (part 1); LLM-proposed flags and Scholar claims next | M3 | in progress |
+| Analyst: nightly flag ranking, Claude-proposed flags, expert claims tested against the data (Scholar) | M3 | live |
 | Post Mortem | M4 | planned |
 
 ## Scout
@@ -63,6 +63,25 @@ The effect runs from -1 to 1 (positive = higher or more common in outliers). P-v
 
 Results: `analyses` (one row a night), `flag_scores` (one row per flag a night), `flag_ranking` (latest night), `flags.status` / `importance`, and the `get_flag_ranking` tool.
 
+## Claude-proposed flags (M3, part 2)
+
+Every 3 nights (while fewer than 8 of its flags are still being tested) the Analyst gives Claude pairs of videos from the same creator, that creator's biggest outlier next to their worst flop, and asks for up to 3 new flags that might explain the gap and that no existing flag covers (`scout/proposer.py`). Each must be judgeable from a caption and transcript, precise, and a yes/no, number or category. New flags start as candidates (`proposed_by = 'analyst'`, with `instructions`, `options`, `rationale` and the example videos). `flags.py` then labels settled outliers and flops with every active proposed flag (48 videos a run, within-creator pairs first, `videos_needing_flags`), and the Analyst ranks them like any other flag.
+
+## Scholar (M3, part 3: expert claims)
+
+`scout/scholar.py`, its own workflow (`.github/workflows/scholar.yml`), started daily at 11:21 UTC by the pg_cron job `scholar-daily`. Sources (`scholar_sources`):
+
+| Expert | Source | How it's read |
+|---|---|---|
+| Alex Hormozi | The Game podcast (episodes with content, attention or marketing titles) | audio, Whisper base.en, first 60 min |
+| Ali Abdaal | Deep Dive podcast and his newsletter feed (content or creating titles) | audio / text |
+| Kallaway | podcast episodes where he's a guest (Apple podcast search) | audio |
+| Adrian Per | his beehiiv newsletter (sitemap) and guest episodes | text / audio |
+
+YouTube is out: GitHub's runners get "Sign in to confirm you're not a bot" for captions and audio (`probe/probe_youtube.py`). Each run reads up to 2 new items (one per expert in turn). Claude pulls out checkable claims about short-form performance with the expert's exact quote and timestamp, maps each to the flag that measures it (or proposes a new one, `proposed_by = 'scholar'`, at most 3 a run), and marks repeats so `sources_count` goes up instead of duplicating. Tables: `scholar_items`, `claims`, `claim_sources`.
+
+Claims are tested nightly against the flag ranking (`scout/claims.py`): **supported** (signal in the claimed direction, confidence 0.70, 0.85 once the flag is core), **contradicted** (signal the other way, 0.10), **no_difference** (0.15), **untested** (no flag yet, too little data, or no clear gap, 0.30) or **not_testable** (needs visuals, audio or account data).
+
 ## MCP server (M2)
 
 Scout as tools in Claude, through a custom connector. It's a Supabase Edge Function (`supabase/functions/scout-mcp`) that wraps the `private.mcp_*` SQL functions (`supabase/migrations/20261119010000_mcp.sql`).
@@ -79,6 +98,7 @@ Scout as tools in Claude, through a custom connector. It's a Supabase Edge Funct
 | `get_new_outliers` | Recent posts with the highest outlier scores (`days`, `min_score`, `limit`, `creator`) |
 | `get_video` | Everything on one post: counts, transcript, hook, flags and the LLM's reasons |
 | `get_flag_ranking` | The Analyst's latest ranking: which flags separate outliers from flops, with evidence and status |
+| `get_claims` | Expert claims with quotes and sources, the flag that tests each, and what the data says so far |
 | `scout_status` | Recent runs, open queue, recent requests and GitHub's replies, totals |
 
 On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos, each labeled by the LLM flags in the same run. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
@@ -89,8 +109,8 @@ On-demand runs are capped at 6 an hour (past that, targets wait in the queue for
 
 ## Layout
 
-- `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `supa.py` REST client)
+- `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `proposer.py` Claude-proposed flags, `scholar.py` expert claims, `claims.py` claim tests, `claude.py` Claude Code helper, `supa.py` REST client)
 - `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions)
 - `supabase/functions/scout-mcp/` the MCP server (M2)
 - `seed/` export of the old `transcripts.db`
-- `probe/` blocking test
+- `probe/` blocking tests (TikTok works from GitHub runners; YouTube captions don't)

@@ -1,0 +1,53 @@
+name: scholar
+
+# Scholar (M3): expert claims from podcasts and newsletters (Kallaway, Alex Hormozi, Adrian Per, Ali Abdaal),
+# each tied to a flag so the nightly Analyst can test it. Started every day at 11:21 UTC by the Supabase pg_cron
+# job `scholar-daily` (private.dispatch_workflow), or from the Actions tab with "Run workflow".
+
+on:
+  workflow_dispatch:
+    inputs:
+      items:
+        description: "How many new episodes or posts to read this run"
+        required: false
+        default: "2"
+
+concurrency:
+  group: scholar
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scholar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      SUPABASE_URL: https://vqcumbutmfeyealildby.supabase.co
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      # Claim extraction runs through Claude Code on Kevin's Claude subscription (no API key).
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FLAGS_MODEL: sonnet
+      SCHOLAR_ITEMS: ${{ inputs.items || '2' }}
+      SCHOLAR_WHISPER_MODEL: base.en      # podcasts: fast and good enough to find claims
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Cache Whisper model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: whisper-scholar-${{ env.SCHOLAR_WHISPER_MODEL }}-v1
+      - name: Install
+        run: pip install -r requirements.txt
+      - name: Claude Code
+        run: npm install -g @anthropic-ai/claude-code && claude --version
+      - name: Scholar
+        run: python -m scout.scholar

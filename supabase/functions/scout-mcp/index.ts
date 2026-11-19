@@ -47,14 +47,15 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 
 function buildServer() {
   const server = new McpServer(
-    { name: 'scout', version: '1.0.0' },
+    { name: 'scout', version: '1.1.0' },
     {
       instructions:
         "Scout collects TikTok videos (metadata, transcript, thumbnail and candidate flags) into Kevin's Idea Mine " +
         "database every morning, and on demand through the collect_* tools. outlier_score = views divided by the " +
         "creator's median views, so 3 means three times their usual. Collection runs on GitHub Actions and takes a " +
         'few minutes; scout_status shows progress, and get_video shows the result. Every night the Analyst ranks ' +
-        'which candidate flags separate outliers from flops; get_flag_ranking shows it.',
+        'which candidate flags separate outliers from flops (get_flag_ranking), and tests expert claims from ' +
+        'Kallaway, Hormozi, Adrian Per and Ali Abdaal against them (get_claims).',
     },
   )
 
@@ -129,6 +130,22 @@ function buildServer() {
     inputSchema: { include_all: z.boolean().optional().describe('Also list flags with too little data (default false)') },
     annotations: READ,
   }, ({ include_all }) => run(sql`select private.mcp_flag_ranking(${include_all ?? false}::boolean) as r`))
+
+  server.registerTool('get_claims', {
+    title: 'Get expert claims',
+    description:
+      'Claims the Scholar pulled from Kallaway, Alex Hormozi, Adrian Per and Ali Abdaal (podcasts and newsletters), ' +
+      'each with its quote and source, the flag that tests it, and what the data says so far: supported, ' +
+      'contradicted, no_difference, untested or not_testable, with a confidence from 0 to 1.',
+    inputSchema: {
+      status: z.enum(['supported', 'contradicted', 'no_difference', 'untested', 'not_testable']).optional()
+        .describe('Only claims with this status'),
+      expert: z.enum(['kallaway', 'hormozi', 'adrian_per', 'ali_abdaal']).optional().describe('Only this expert'),
+      limit: z.number().int().min(1).max(100).optional().describe('How many (default 30)'),
+    },
+    annotations: READ,
+  }, ({ status, expert, limit }) =>
+    run(sql`select private.mcp_claims(${status ?? null}::text, ${expert ?? null}::text, ${limit ?? 30}::int) as r`))
 
   server.registerTool('scout_status', {
     title: 'Scout status',

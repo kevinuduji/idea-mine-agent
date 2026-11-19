@@ -45,6 +45,12 @@ class Supabase:
             self._json("POST", f"/rest/v1/{table}", rows[i:i + chunk], params={"on_conflict": on_conflict},
                        prefer="resolution=merge-duplicates,return=minimal")
 
+    def insert_ignore(self, table, rows, on_conflict, chunk=200):
+        """Insert rows, skipping any that would conflict on on_conflict (existing rows stay as they are)."""
+        for i in range(0, len(rows), chunk):
+            self._json("POST", f"/rest/v1/{table}", rows[i:i + chunk], params={"on_conflict": on_conflict},
+                       prefer="resolution=ignore-duplicates,return=minimal")
+
     def update(self, table, match, values):
         params = {k: f"eq.{v}" for k, v in match.items()}
         self._json("PATCH", f"/rest/v1/{table}", values, params=params, prefer="return=minimal")
