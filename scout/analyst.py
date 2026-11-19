@@ -185,9 +185,11 @@ def score_flags(rows):
             a, b = x[outs], x[~outs]
             if kind == "number":
                 ma, mb = float(np.median(a)), float(np.median(b))
-                sign = "+" if diff >= 0 else "-"
+                # Common-language effect: share of same-creator outlier/flop pairs where the outlier is higher
+                # (ties count half). It always agrees with the effect's sign, unlike a difference of medians.
+                way, share = ("higher", (1 + effect) / 2) if effect >= 0 else ("lower", (1 - effect) / 2)
                 s.update(outlier_value=fmt(ma, name), flop_value=fmt(mb, name),
-                         evidence=f"outliers run {sign}{fmt(abs(diff), name)} vs the same creator's flops "
+                         evidence=f"{way} in the outlier in {share:.0%} of same-creator outlier/flop pairs "
                                   f"({nc} creators; medians {fmt(ma, name)} vs {fmt(mb, name)} overall)")
             else:
                 pa, pb = float(a.mean()), float(b.mean())

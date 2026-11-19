@@ -55,7 +55,7 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 
 | Flag type | Within-creator comparison |
 |---|---|
-| number | rank-biserial correlation, averaged across creators; evidence shows the typical gap ("outliers run +0.3 words/s vs the same creator's flops") |
+| number | rank-biserial correlation, averaged across creators; evidence: "higher in the outlier in 68% of same-creator outlier/flop pairs" |
 | yes/no | gap between the two shares, averaged across creators |
 | category (and posting hour, weekday) | each value against the rest, as yes/no; the strongest value is shown |
 
