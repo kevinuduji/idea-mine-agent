@@ -65,7 +65,7 @@ Scout as tools in Claude, through a custom connector. It's a Supabase Edge Funct
 | `get_video` | Everything on one post: counts, transcript, hook, flags and the LLM's reasons |
 | `scout_status` | Recent runs, open queue, recent requests and GitHub's replies, totals |
 
-On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos and 10 LLM labels, newest first. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
+On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos, each labeled by the LLM flags in the same run. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
 
 ## Probe
 
