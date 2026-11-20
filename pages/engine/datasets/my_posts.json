@@ -1,0 +1,16 @@
+{
+  "title": "Post Mortems",
+  "description": "Your logged posts with their checks at logging, 24 hours and 72 hours, and the latest result.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select p.id, p.video_id, p.url, left(v.title, 140) as caption, p.status, p.note,\n       to_char(p.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       max(c.views) filter (where c.checkpoint = 'start')::bigint as views_start,\n       max(c.views) filter (where c.checkpoint = '24h')::bigint as views_24h,\n       max(c.views) filter (where c.checkpoint = '72h')::bigint as views_72h,\n       (max(c.followers) filter (where c.checkpoint = '72h') - max(c.followers) filter (where c.checkpoint = 'start'))::int\n         as followers_gained_72h,\n       round((p.report -> '72h' ->> 'vs_your_median')::numeric, 2)::float8 as vs_median_72h,\n       round((p.report -> '24h' ->> 'vs_your_median')::numeric, 2)::float8 as vs_median_24h,\n       coalesce(p.report -> '72h' ->> 'summary', p.report -> '24h' ->> 'summary') as latest_result,\n       to_char(min(c.due_at) filter (where c.taken_at is null) at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as next_check_at,\n       (array_agg(c.checkpoint order by c.due_at) filter (where c.taken_at is null))[1] as next_check\n  from public.my_posts p\n  left join public.videos v on v.id = p.video_id\n  left join public.post_checks c on c.post_id = p.id\n group by p.id, v.title\n order by p.logged_at desc\n limit 20"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}

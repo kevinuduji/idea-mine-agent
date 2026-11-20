@@ -1,0 +1,16 @@
+{
+  "title": "Expert claims",
+  "description": "Every claim the Scholar collected, with its market confidence and the blend with your posts.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select c.id, c.text as claim, c.layer, c.status,\n       round(coalesce(c.market_confidence, c.confidence), 2)::float8 as market_confidence,\n       round(c.confidence, 2)::float8 as confidence,\n       c.mine_verdict as for_you_verdict, c.mine_evidence as for_you, c.evidence as market_evidence,\n       f.name as flag, c.flag_value, c.sources_count::int as sources,\n       (select string_agg(distinct case i.expert when 'hormozi' then 'Alex Hormozi' when 'ali_abdaal' then 'Ali Abdaal'\n                                                 when 'adrian_per' then 'Adrian Per' when 'kallaway' then 'Kallaway'\n                                                 else i.expert end, ', ')\n          from public.claim_sources cs join public.scholar_items i on i.id = cs.item_id where cs.claim_id = c.id) as experts,\n       (select cs.quote from public.claim_sources cs where cs.claim_id = c.id order by cs.item_id limit 1) as quote,\n       (select i.title from public.claim_sources cs join public.scholar_items i on i.id = cs.item_id\n         where cs.claim_id = c.id order by cs.item_id limit 1) as source_title,\n       (select i.url from public.claim_sources cs join public.scholar_items i on i.id = cs.item_id\n         where cs.claim_id = c.id order by cs.item_id limit 1) as source_url\n  from public.claims c\n  left join public.flags f on f.id = c.flag_id\n order by case c.status when 'supported' then 0 when 'contradicted' then 1 when 'no_difference' then 2\n                        when 'untested' then 3 else 4 end,\n          c.confidence desc, c.id"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "title": "Engine totals",
+  "description": "Videos, outliers, flags, claims and your account, counted in one row.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select\n  (select count(*) from public.videos where collected_at is not null and not is_mine)::int as videos_collected,\n  (select count(distinct creator) from public.videos where collected_at is not null and not is_mine)::int as creators,\n  (select count(*) from public.videos where collected_at is not null and not is_mine and outlier_score >= 2)::int as outliers,\n  (select count(*) from public.videos where collected_at >= now() - interval '7 days' and not is_mine)::int as collected_7d,\n  (select count(*) from public.flags where status <> 'retired')::int as flags_active,\n  (select count(*) from public.flag_ranking where verdict = 'signal')::int as flag_signals,\n  (select count(*) from public.flags where status = 'core')::int as flags_core,\n  (select count(*) from public.claims)::int as claims,\n  (select count(*) from public.claims where status = 'supported')::int as claims_supported,\n  (select count(*) from public.claims where status = 'contradicted')::int as claims_contradicted,\n  (select count(*) from public.claims where status = 'untested')::int as claims_untested,\n  (select count(*) from public.claims where coalesce(mine_weight, 0) > 0)::int as claims_moved_by_you,\n  (select c.followers from public.creators c join public.my_accounts a on a.handle = c.handle order by a.added_at limit 1)::int as my_followers,\n  (select c.median_views from public.creators c join public.my_accounts a on a.handle = c.handle order by a.added_at limit 1)::int as my_median_views,\n  (select count(*) from public.videos where is_mine)::int as my_videos,\n  (select count(*) from public.my_posts)::int as posts_tracked,\n  (select to_char(max(started_at) at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') from public.runs) as last_run_at,\n  (select status from public.runs order by started_at desc limit 1) as last_run_status,\n  (select summary from public.analyses order by id desc limit 1) as analyst_summary"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}

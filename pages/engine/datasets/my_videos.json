@@ -1,0 +1,16 @@
+{
+  "title": "Your TikToks",
+  "description": "Each of your posts with its views and its score against your usual (median) views.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select v.id, v.url, left(v.title, 90) as caption,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       v.views::bigint as views, round(v.outlier_score, 2)::float8 as vs_median,\n       (v.posted_at <= now() - interval '3 days') as settled,\n       exists (select 1 from public.my_posts p where p.video_id = v.id) as tracked\n  from public.videos v\n where v.is_mine\n order by v.posted_at"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}

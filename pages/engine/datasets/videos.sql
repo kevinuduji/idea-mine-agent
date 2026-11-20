@@ -1,0 +1,8 @@
+select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hook', 160) as hook,
+       v.views::bigint as views, round(v.outlier_score, 1)::float8 as outlier_score,
+       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as posted_at,
+       v.is_mine
+  from public.videos v
+ where v.collected_at is not null
+ order by v.posted_at desc nulls last, v.id
+ limit 1000

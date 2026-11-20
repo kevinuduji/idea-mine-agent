@@ -1,0 +1,16 @@
+{
+  "title": "Scholar's recent reading",
+  "description": "Podcast episodes and newsletter posts the Scholar read most recently.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select i.id, case i.expert when 'hormozi' then 'Alex Hormozi' when 'ali_abdaal' then 'Ali Abdaal'\n                           when 'adrian_per' then 'Adrian Per' when 'kallaway' then 'Kallaway' else i.expert end as expert,\n       left(i.title, 120) as title, i.url, i.status, i.words::int as words, i.claims_found::int as claims_found,\n       to_char(i.processed_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as read_at\n  from public.scholar_items i\n where i.status in ('done', 'failed')\n order by i.processed_at desc\n limit 12"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}

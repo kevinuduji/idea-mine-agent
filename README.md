@@ -8,7 +8,7 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 | MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `get_flag_ranking`, `get_claims`, `log_my_post`, `get_my_posts`, `scout_status`) | M2 | live |
 | Analyst: nightly flag ranking, Claude-proposed flags, expert claims tested against the data (Scholar) | M3 | live |
 | Post Mortem: Kevin's posts checked at 24h and 72h; claim confidence blends market data with his own posts | M4 | live |
-| Dashboard: [Idea Mine Engine](https://claude.ai/artifact/2rj4BhmXvby3mNQMCV8Xvm) (private claude.ai page; live Supabase queries through Kevin's Supabase connector: totals, top outliers, flag ranking, claims, Scholar reading, his posts and Post Mortems) | | live |
+| Dashboard: [Idea Mine Engine](https://claude.ai/artifact/2rj4BhmXvby3mNQMCV8Xvm) (private claude.ai page; live Supabase queries through Kevin's Supabase connector: totals, top outliers, every video with a viewer, flag ranking, claims, Scholar reading, his posts and Post Mortems) and [Metronome Idea Mine](https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8), both tracked in [`pages/`](pages/) | | live |
 
 ## Scout
 
@@ -136,5 +136,6 @@ On-demand runs are capped at 6 an hour (past that, targets wait in the queue for
 - `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `proposer.py` Claude-proposed flags, `scholar.py` expert claims, `claims.py` claim tests, `postmortem.py` Kevin's post checks and reports, `personal.py` what holds for him, `claude.py` Claude Code helper, `supa.py` REST client)
 - `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions, Post Mortem)
 - `supabase/functions/scout-mcp/` the MCP server (M2)
+- `pages/` the two claude.ai pages: `engine/` (Idea Mine Engine dashboard: page, script, live queries) and `idea-mine/` (Metronome Idea Mine); see `pages/README.md` for how they stay in sync
 - `seed/` export of the old `transcripts.db`
 - `probe/` blocking tests (TikTok works from GitHub runners; YouTube captions don't)

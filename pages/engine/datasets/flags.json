@@ -1,0 +1,16 @@
+{
+  "title": "Flag ranking",
+  "description": "The Analyst's latest result for every flag, with what your own posts show.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select r.name as flag, r.layer, r.method, f.proposed_by, r.status, r.verdict,\n       round(r.effect, 2)::float8 as effect, round(r.q_value, 3)::float8 as q,\n       r.n_outliers::int as outliers, r.n_flops::int as flops, r.n_creators::int as creators,\n       r.evidence, f.mine_verdict as for_you_verdict, f.mine_evidence as for_you, r.definition\n  from public.flag_ranking r\n  join public.flags f on f.name = r.name\n order by case r.verdict when 'signal' then 0 when 'weak' then 1 when 'noise' then 2 else 3 end,\n          abs(r.effect) desc nulls last, r.name"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}
