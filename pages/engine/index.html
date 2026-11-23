@@ -73,7 +73,7 @@
 .ime-rv { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-lg); scroll-margin-top: var(--cds-gap-md); }
 .ime-rv.show-view .ime-rv-list, .ime-rv.show-list .ime-rv-view { display: none; }
 .ime-rv-list { display: grid; gap: var(--cds-gap-sm); align-content: start; min-width: 0; min-height: 0; }
-.ime-rv-filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--cds-gap-sm); }
+.ime-rv-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--cds-gap-sm); }
 .ime-rv-filters .dash-select { width: 100%; min-width: 0; }
 .ime-rv-search { grid-column: 1 / -1; min-width: 0; display: flex; }
 .ime-rv-search input { width: 100%; min-width: 0; font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); }
@@ -225,6 +225,11 @@
           <div class="ime-rv-filters">
             <label class="ime-rv-search"><span class="ime-sr">Search videos</span><input id="vid-q" type="search" placeholder="Search captions, hooks and creators" autocomplete="off" spellcheck="false"></label>
             <select class="dash-select" id="vid-creator" data-draw="vid_creator" data-source="videos" aria-label="Creator"></select>
+            <select class="dash-select" id="vid-format" aria-label="Format">
+              <option value="">All formats</option>
+              <option value="video">Videos</option>
+              <option value="slideshow">Slideshows</option>
+            </select>
             <select class="dash-select" id="vid-sort" aria-label="Sort videos">
               <option value="score">Highest score</option>
               <option value="new">Newest first</option>

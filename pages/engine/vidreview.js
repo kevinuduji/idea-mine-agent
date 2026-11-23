@@ -36,7 +36,7 @@ dash.calc('videos_total', {
 });
 
 window.imeVid = (() => {
-  const state = { creator: '', sort: 'score', q: '', pane: null, focusKey: null, follow: false, shown: null, started: false };
+  const state = { creator: '', format: '', sort: 'score', q: '', pane: null, focusKey: null, follow: false, shown: null, started: false };
   const current = () => String(dash.params().video || '');
   // the list as the reader has it: their creator, search and sort
   const list = () => {
@@ -45,6 +45,7 @@ window.imeVid = (() => {
     const q = state.q.trim().toLowerCase();
     const has = (s) => typeof s === 'string' && s.toLowerCase().includes(q);
     const rows = d.data.filter((r) => (!state.creator || r.creator === state.creator) &&
+                                      (!state.format || (state.format === 'slideshow') === !!r.is_photo) &&
                                       (!q || has(r.creator) || has(r.caption) || has(r.hook)));
     const n = (v) => (v == null ? -Infinity : Number(v));
     const by = {
@@ -120,6 +121,10 @@ window.imeVid = (() => {
   for (const s of document.querySelectorAll('#vid-sort')) {
     s.value = V.state.sort;
     s.addEventListener('change', () => { V.state.sort = s.value; V.state.follow = true; V.rerun(); });
+  }
+  for (const f of document.querySelectorAll('#vid-format')) {
+    f.value = V.state.format;
+    f.addEventListener('change', () => { V.state.format = f.value; V.state.follow = true; V.rerun(); });
   }
   for (const q of document.querySelectorAll('#vid-q')) {
     let t = 0;
@@ -199,6 +204,7 @@ dash.draw('vid_list', (ul) => {
     meta.append(N.mark(N.el('span', null, r.views == null ? '—' : N.int(r.views)), 'videos', 'views', 'id', r.id),
                 document.createTextNode(' views · '),
                 N.mark(N.el('span', null, r.posted_at ? N.day(new Date(r.posted_at)) : '—'), 'videos', 'posted_at', 'id', r.id));
+    if (r.is_photo) meta.append(document.createTextNode(' · slideshow'));
     li.append(N.el('div', 'ime-rv-who', '@' + r.creator + (r.is_mine ? ' (you)' : '')),
               N.el('div', 'ime-rv-cap', r.caption || r.hook || 'No caption'), x, meta);
     if (r.id === id) cur = li;
