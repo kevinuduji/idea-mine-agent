@@ -260,6 +260,8 @@ def list_profile(handle, limit, sec_uid=None):
             "posted_at": iso(e.get("timestamp")), "duration_s": e.get("duration"),
             "views": e.get("view_count"), "likes": e.get("like_count"), "comments": e.get("comment_count"),
             "shares": e.get("repost_count"), "saves": e.get("save_count"),
+            # a flat listing marks photo posts only by their URL; None means it can't tell
+            "is_photo": True if "/photo/" in (e.get("url") or e.get("webpage_url") or "") else None,
         })
     if not out:
         raise TikTokError(f"@{handle}: no posts listed")

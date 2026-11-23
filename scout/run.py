@@ -229,8 +229,7 @@ class Scout:
     # ----- handlers -----
 
     def process_profiles(self):
-        caps = {w["value"]: w.get("max_per_run") for w in
-                self.db.select("watchlist", select="value,max_per_run", kind="eq.creator")}
+        watch = {w["value"]: w for w in self.db.select("watchlist", select="value,max_per_run,format", kind="eq.creator")}
         for q in self.db.rpc("claim_queue", p_kind="profile", p_limit=500) or []:
             handle = q["url"].rstrip("/").rsplit("@", 1)[-1]
             try:
@@ -246,12 +245,15 @@ class Scout:
                 self.save_listing(entries, (stats or {}).get("followers"))
                 self._creators_checked.add(handle)
                 have = self.collected_ids([e["id"] for e in entries])
-                fresh = [e["url"] for e in entries if e["id"] not in have]
+                w = watch.get(handle) or {}
+                # format=slideshow on the watchlist: only photo posts are queued from this creator
+                fresh = [e["url"] for e in entries if e["id"] not in have
+                         and (w.get("format") != "slideshow" or e.get("is_photo") is not False)]
                 if handle.lower() in self.my_handles():
                     # Kevin's own posts are all collected: they're the baseline Post Mortem compares against.
                     n = self.enqueue(fresh, source="profile", priority=8)
                 else:
-                    n = self.enqueue(fresh[:caps.get(handle) or config.PER_CREATOR], source="profile",
+                    n = self.enqueue(fresh[:w.get("max_per_run") or config.PER_CREATOR], source="profile",
                                      priority=q.get("priority") or 0)  # on-demand stays on top
                 self.db.update("watchlist", {"kind": "creator", "value": handle}, {"last_scouted_at": now()})
                 self.done(q)
@@ -275,22 +277,23 @@ class Scout:
         claimed = self.db.rpc("claim_queue", p_kind="hashtag", p_limit=50) or []
         if not claimed:
             return
-        caps = {w["value"]: w.get("max_per_run") for w in
-                self.db.select("watchlist", select="value,max_per_run", kind="eq.hashtag")}
+        watch = {w["value"]: w for w in self.db.select("watchlist", select="value,max_per_run,format", kind="eq.hashtag")}
         for q in claimed:
             tag = q["url"].rstrip("/").rsplit("/", 1)[-1]
             try:
                 rows = [tiktok.parse_item(it)[0] for it in tiktok.list_hashtag(tag, config.HASHTAG_LIMIT)]
                 self.save_listing(rows)
                 have = self.collected_ids([r["id"] for r in rows])
-                top = sorted((r for r in rows if r["id"] not in have and r.get("views")), key=lambda r: -r["views"])
-                n = self.enqueue([r["url"] for r in top[:caps.get(tag) or config.PER_CREATOR]], source=f"hashtag:{tag}",
+                w = watch.get(tag) or {}
+                top = sorted((r for r in rows if r["id"] not in have and r.get("views")
+                              and (w.get("format") != "slideshow" or r.get("is_photo"))), key=lambda r: -r["views"])
+                n = self.enqueue([r["url"] for r in top[:w.get("max_per_run") or config.PER_CREATOR]], source=f"hashtag:{tag}",
                                  priority=q.get("priority") or 0)
                 self.db.update("watchlist", {"kind": "hashtag", "value": tag}, {"last_scouted_at": now()})
                 self.done(q)
                 self.stats["hashtags"] += 1
                 self.stats["listed"] += len(rows)
-                log(f"#{tag}: {len(rows)} listed, {n} queued")
+                log(f"#{tag}: {len(rows)} listed ({sum(1 for r in rows if r.get('is_photo'))} slideshows), {n} queued")
             except Exception as e:  # noqa: BLE001
                 self.stats["source_errors"] += 1
                 self.fail(q, e)
