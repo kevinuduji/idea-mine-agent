@@ -1,6 +1,11 @@
 # idea-mine-agent
 
-The engine behind Idea Mine: agents that collect short-form videos, learn what works, and test it against real posts. Idea Mine (the claude.ai artifact) stays the dashboard and reads from Supabase.
+The engine behind Idea Mine: agents that collect short-form TikTok videos, learn what makes a video beat its creator's usual views, test experts' advice against that data, and check it all against Kevin's own posts. Two web apps sit on top.
+
+| Live | Link |
+|---|---|
+| Idea Mine Engine (dashboard, live Supabase data, Log a new post) | https://idea-mine-engine.vercel.app |
+| Metronome Idea Mine (hand-built library, copy from the latest export) | https://metronome-idea-mine.vercel.app |
 
 | Agent | Milestone | Status |
 |---|---|---|
@@ -8,7 +13,80 @@ The engine behind Idea Mine: agents that collect short-form videos, learn what w
 | MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `get_flag_ranking`, `get_claims`, `log_my_post`, `get_my_posts`, `scout_status`) | M2 | live |
 | Analyst: nightly flag ranking, Claude-proposed flags, expert claims tested against the data (Scholar) | M3 | live |
 | Post Mortem: Kevin's posts checked at 24h and 72h; claim confidence blends market data with his own posts | M4 | live |
-| Dashboard: [Idea Mine Engine](https://claude.ai/artifact/2rj4BhmXvby3mNQMCV8Xvm) (private claude.ai page; live Supabase queries through Kevin's Supabase connector: totals, top outliers, every video with a viewer, flag ranking, claims, Scholar reading, his posts and Post Mortems) and [Metronome Idea Mine](https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8), both tracked in [`pages/`](pages/) | | live |
+| Dashboards: the two sites above (`web/`), built from the claude.ai pages in `pages/` | | live |
+
+## Quick start
+
+Requires Python 3.12 (CI uses 3.12; 3.13 also works for the tests) and ffmpeg for Whisper fallback transcripts.
+
+```bash
+git clone https://github.com/kevinuduji/idea-mine-agent && cd idea-mine-agent
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+python -m pytest                      # 54 tests, no network or credentials needed
+```
+
+Running the agents against the real database needs the configuration below; the tests and both websites don't.
+
+| Setting | Where | What for |
+|---|---|---|
+| `SUPABASE_URL` | env / workflow | the Supabase project (`https://vqcumbutmfeyealildby.supabase.co`) |
+| `SUPABASE_SECRET_KEY` | env / GitHub secret | Scout's writes (service key, never committed) |
+| `CLAUDE_CODE_OAUTH_TOKEN` | env / GitHub secret | LLM flags, Claude-proposed flags and Scholar (from `claude setup-token`) |
+| `MY_HANDLES` | env / workflow | Kevin's TikTok handle(s), marks his posts for Post Mortem |
+| `WHISPER_MODEL`, `MAX_NEW_VIDEOS`, ... | env | optional limits, see `scout/config.py` |
+| `app_log_post_key` | Supabase Vault | the key the "Log a new post" button asks for once per browser |
+
+```bash
+export SUPABASE_URL=... SUPABASE_SECRET_KEY=...
+python -m scout.run            # full Scout run (collect, transcribe, flags)
+python -m scout.analyst        # rank flags and test claims
+python -m scout.postmortem     # take due post checks and write reports
+```
+
+## Tests
+
+`tests/` checks the math the project's conclusions rest on. Each expected value is computed by hand in a comment next to the assertion (or, for q-values, compared with SciPy's own Benjamini-Hochberg), so a wrong formula fails:
+
+| File | Checks |
+|---|---|
+| `test_analyst.py` | outlier/flop cutoffs, within-creator effect (rank-biserial, creator weighting, creators with no information left out), q-values, verdict thresholds, status changes over 5 nights |
+| `test_claims.py` | supported / contradicted / no_difference / untested rules and confidences, category claims using their own value |
+| `test_personal.py` | Kevin's effect (median ratio), weight m / (m + 4), confidence target and blend |
+| `test_rule_flags.py` | rule flags counted by hand on a made-up video: words, words/second, hook, CTA position, Central posting time |
+
+Breaking the q-value formula or the m / (m + 4) weight makes 2 tests fail each.
+
+## Demo
+
+1. Open the Engine (https://idea-mine-engine.vercel.app): **My posts** shows each post against Kevin's usual views and the Post Mortems.
+2. **+ Log a new post**: paste a TikTok link. `log-post` validates it, queues it and starts a Scout run; the reply shows the 24h and 72h check times.
+3. Watch it run: GitHub Actions > scout (a few minutes), or `scout_status` in Claude.
+4. **Library**: open the new video to see its transcript, hook and every flag measured on it.
+5. **Flags** and **Claims**: the Analyst's ranking and the expert claims tested against it.
+6. `python -m pytest` for the checks above.
+
+## Sources and reuse
+
+| Piece | Source | Reused / changed / built |
+|---|---|---|
+| Transcript core (`scout/transcribe.py`) | Kevin's earlier `transcriber/scriptbreak.py` | Reused the media format, Whisper settings, junk filter and breakdown; dropped its Flask UI and SQLite |
+| TikTok access | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [curl_cffi](https://github.com/lexiforest/curl_cffi), [Playwright](https://playwright.dev) for hashtag pages | Used as libraries |
+| Transcripts | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Used as a library |
+| Statistics | [NumPy](https://numpy.org), [SciPy](https://scipy.org) (`rankdata`) | Used as libraries; the within-creator effect, permutation test, q-values and status rules are built here |
+| Database, Edge Functions, cron | [Supabase](https://supabase.com) | Hosted service; schema, SQL functions and Edge Functions built here |
+| LLM labels and claim extraction | Claude, through Claude Code | Called at run time; prompts, schemas and how results are used built here |
+| Charts | [d3](https://d3js.org) | Used as a library |
+| Hosting | GitHub Actions, [Vercel](https://vercel.com) | Hosted services |
+| Expert claims | Kallaway, Alex Hormozi, Adrian Per, Ali Abdaal (public podcasts and newsletters) | Read by the Scholar; quotes kept with each claim |
+
+Everything else (Scout's pipeline, the flags, Analyst, Scholar, Post Mortem, MCP server, dashboards and their shims) was built for this project, with Claude as a coding agent.
+
+## Limits
+
+- **YouTube** can't be read: GitHub's runners get "Sign in to confirm you're not a bot" (`probe/probe_youtube.py`), so experts' YouTube videos are skipped.
+- **Slideshows** share an outlier baseline with talking videos, and speech flags don't apply to them, so slideshow results can skew video ones.
+- Retention and watch time aren't public, so nothing here measures them.
 
 ## Scout
 
@@ -152,6 +230,7 @@ The Engine dashboard also runs as a normal website, so nothing depends on Claude
 - `supabase/functions/scout-mcp/` the MCP server (M2)
 - `web/engine/` the standalone Engine web app on Vercel; `scripts/build_web.py` rebuilds it from `pages/engine`
 - `supabase/functions/engine-data/` and `log-post/` the web app's data and Log a post endpoints
+- `tests/` pytest checks (see Tests)
 - `pages/` the two claude.ai pages: `engine/` (Idea Mine Engine dashboard: page, script, live queries) and `idea-mine/` (Metronome Idea Mine); see `pages/README.md` for how they stay in sync
 - `seed/` export of the old `transcripts.db`
 - `probe/` blocking tests (TikTok works from GitHub runners; YouTube captions don't)
