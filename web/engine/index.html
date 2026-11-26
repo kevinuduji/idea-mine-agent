@@ -1,0 +1,979 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Idea Mine Engine</title>
+<link rel="stylesheet" href="theme.css">
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="dash-shim.js"></script>
+</head>
+<body>
+<form id="ime-gate" class="ime-gate" hidden>
+  <h2>Idea Mine Engine</h2>
+  <p>Paste your app key once on this browser. It's the Supabase Vault secret <b>app_log_post_key</b> (Project Settings, Vault).</p>
+  <input id="ime-gate-key" type="password" autocomplete="off" aria-label="App key">
+  <button type="submit">Open dashboard</button>
+  <p id="ime-gate-msg" class="ime-gate-msg" role="status"></p>
+</form>
+<button type="button" id="ime-refresh" class="ime-refresh" title="Reload the data">&#x21bb; Refresh</button>
+<main class="ime-page">
+<meta name="dash-one-writer">
+<style>
+.ime { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.ime > * { min-width: 0; }
+.ime-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.ime h1 { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+.ime h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-xs); }
+.ime h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin: var(--cds-gap-lg) 0 var(--cds-gap-sm); }
+.ime-lede { margin: var(--cds-gap-sm) 0 0; max-width: 72ch; line-height: 1.5; }
+.ime-lede b { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+.ime-links { margin: var(--cds-gap-md) 0 0; display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); }
+.ime-link-out { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg); text-decoration: none; border: 1px solid var(--color-border-line); border-radius: 999px; padding: var(--cds-pad-xs) var(--cds-pad-md); background: var(--color-panel); }
+.ime-link-out:hover { border-color: var(--color-fg-muted); }
+.ime-link-out:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+button.ime-link-out { cursor: pointer; font-family: inherit; }
+.ime-lp { margin: var(--cds-gap-md) 0 0; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-sm); max-width: 560px; }
+.ime-lp[hidden] { display: none; }
+.ime-lp label { display: grid; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ime-lp input { font: inherit; color: var(--color-fg); background: transparent; border: 1px solid var(--color-border-line); border-radius: 8px; padding: var(--cds-pad-xs) var(--cds-pad-sm); min-width: 0; }
+.ime-lp input:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+.ime-lp-row { display: flex; gap: var(--cds-gap-sm); flex-wrap: wrap; align-items: center; }
+.ime-lp-go { font: inherit; font-weight: var(--cds-font-weight-medium); color: var(--color-panel); background: var(--color-fg); border: 0; border-radius: 999px; padding: var(--cds-pad-xs) var(--cds-pad-lg); cursor: pointer; }
+.ime-lp-go:disabled { opacity: .5; cursor: default; }
+.ime-lp-link { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.ime-lp-msg { font-size: var(--cds-font-size-caption); line-height: 1.45; margin: 0; }
+.ime-lp-msg[data-tone="bad"] { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.ime-note { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-md); max-width: 78ch; line-height: 1.45; }
+.ime-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
+.ime-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+.ime-tile-label { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ime-tile-value { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin-top: var(--cds-gap-xs); min-height: 1.2em; }
+.ime-tile-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs); }
+.ime-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--cds-gap-md); min-height: 140px; }
+.ime-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: grid; gap: var(--cds-gap-xs); align-content: start; }
+.ime-card-top { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); align-items: baseline; }
+.ime-card a, .ime-table a, .ime-list a, .ime-dumb a { color: var(--color-fg); text-decoration: none; overflow-wrap: anywhere; }
+.ime-card a { font-weight: var(--cds-font-weight-medium); }
+.ime-card a:hover, .ime-table a:hover, .ime-list a:hover { text-decoration: underline; }
+.ime-score { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ime-hook { font-size: var(--cds-font-size-caption); line-height: 1.4; }
+.ime-meta { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.ime-chart { position: relative; min-height: 160px; }
+.ime-chart svg { display: block; overflow: visible; }
+.ime-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.ime-chart text.ime-label { fill: var(--color-fg); }
+.ime-chart .tick text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+.ime-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); font-size: var(--cds-font-size-caption); max-width: 300px; z-index: 2; line-height: 1.4; }
+.ime-tip[hidden] { display: none; }
+.ime-tip-head { font-weight: var(--cds-font-weight-medium); color: var(--color-fg); }
+.ime-tip-body { color: var(--cds-text-secondary); margin-top: var(--cds-gap-xs); }
+.ime-table-wrap { overflow-x: auto; }
+.ime-table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); }
+.ime-table th { text-align: left; color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.ime-table td { padding: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); vertical-align: top; line-height: 1.4; }
+.ime-table td.num { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.ime-table td.wide { min-width: 240px; }
+.ime-table td.mid { min-width: 160px; }
+.ime-pill { display: inline-block; padding: 0 var(--cds-pad-sm); border-radius: 999px; border: 1px solid var(--color-border-line); white-space: nowrap; }
+.ime-pill.good { color: var(--color-ok); }
+.ime-pill.bad { color: var(--color-bad); }
+.ime-pill.warn { color: var(--color-warn); }
+.ime-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); min-height: 40px; }
+.ime-dumbs { display: grid; gap: var(--cds-gap-sm); position: relative; min-height: 120px; }
+.ime-dumb { display: grid; gap: 2px; }
+.ime-dumb-label { font-size: var(--cds-font-size-caption); line-height: 1.35; }
+.ime-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-sm); }
+.ime-key { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+.ime-empty, .ime-failed { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0; }
+.ime-about { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ime-about summary { cursor: pointer; color: var(--color-fg); }
+.ime-about dl { margin: var(--cds-gap-sm) 0 0; }
+.ime-about dt { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); margin-top: var(--cds-gap-sm); }
+.ime-about dd { margin: 0; max-width: 78ch; line-height: 1.45; }
+.ime-table th.num { text-align: right; }
+.ime-btn { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-md); cursor: pointer; white-space: nowrap; }
+.ime-btn:hover:not(:disabled) { border-color: var(--color-fg-muted); }
+.ime-btn:disabled { opacity: 0.45; cursor: default; }
+.ime-btn:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.ime-card.is-pickable { cursor: pointer; }
+.ime-card.is-pickable:hover { border-color: var(--color-fg-muted); }
+.ime-card.is-current { border-color: var(--color-fg); }
+.ime-card-pick { justify-self: start; margin-top: var(--cds-gap-xs); }
+.ime-card-top a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ime-rv-wrap { container: rv / inline-size; }
+.ime-rv { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-lg); scroll-margin-top: var(--cds-gap-md); }
+.ime-rv.show-view .ime-rv-list, .ime-rv.show-list .ime-rv-view { display: none; }
+.ime-rv-list { display: grid; gap: var(--cds-gap-sm); align-content: start; min-width: 0; min-height: 0; }
+.ime-rv-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: var(--cds-gap-sm); }
+.ime-rv-filters .dash-select { width: 100%; min-width: 0; }
+.ime-rv-search { grid-column: 1 / -1; min-width: 0; display: flex; }
+.ime-rv-search input { width: 100%; min-width: 0; font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-sm) var(--cds-pad-md); }
+.ime-rv-search input:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+.ime-rv-count { margin: 0; }
+.ime-rv-items { list-style: none; margin: 0; padding: 0; display: grid; align-content: start; max-height: 640px; overflow-y: auto; overscroll-behavior: contain; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.ime-rv-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who x" "cap x" "meta meta"; gap: 2px var(--cds-gap-md); padding: var(--cds-pad-sm) var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); cursor: pointer; }
+.ime-rv-item:last-child { border-bottom: 0; }
+.ime-rv-item:hover { background: color-mix(in srgb, var(--color-fg) 5%, transparent); }
+.ime-rv-item[aria-selected="true"] { background: color-mix(in srgb, var(--color-fg) 11%, transparent); box-shadow: inset 3px 0 0 var(--color-fg); }
+.ime-rv-item:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.ime-rv-who { grid-area: who; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ime-rv-cap { grid-area: cap; font-size: var(--cds-font-size-caption); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ime-rv-x { grid-area: x; justify-self: end; font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); line-height: 1.15; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ime-rv-x.is-out { color: var(--color-ok); }
+.ime-rv-x.is-low { color: var(--color-fg-muted); }
+.ime-rv-meta { grid-area: meta; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.ime-rv-none { padding: var(--cds-pad-lg); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ime-rv-view { container: rvview / inline-size; min-width: 0; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.ime-rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-sm); padding: var(--cds-pad-sm) var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); background: var(--color-panel); border-radius: var(--cds-radius) var(--cds-radius) 0 0; position: sticky; top: 0; z-index: 2; }
+.ime-rv-step { display: flex; align-items: center; gap: var(--cds-gap-sm); margin-left: auto; }
+.ime-rv-step .ime-btn { min-width: 36px; }
+.ime-rv-pos { min-width: 4.5em; text-align: center; white-space: nowrap; }
+.ime-rv-empty { display: grid; gap: var(--cds-gap-md); justify-items: start; padding: var(--cds-pad-lg); }
+.ime-rv-body { display: grid; gap: var(--cds-gap-lg); padding: var(--cds-pad-lg); min-width: 0; }
+.ime-rv-body[hidden], .ime-rv-empty[hidden], .ime-rv-body [hidden] { display: none; }
+.ime-rv-body p { margin: 0; }
+.ime-rv-hero { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: var(--cds-gap-md); align-items: start; }
+.ime-rv-cover { grid-row: 1; aspect-ratio: 9 / 16; border-radius: var(--cds-radius); overflow: hidden; background: var(--color-bg); border: 1px solid var(--color-border-line); }
+.ime-rv-cover.is-loading { opacity: 0.5; }
+.ime-rv-cover a { display: block; position: relative; width: 100%; height: 100%; }
+.ime-rv-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ime-rv-play { position: absolute; right: 6px; bottom: 6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; color: #fff; background: rgba(0, 0, 0, 0.6); }
+.ime-rv-facts { grid-row: 1; grid-column: 2; display: grid; gap: var(--cds-gap-xs); min-width: 0; align-content: start; }
+.ime-rv-name { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); overflow-wrap: anywhere; }
+.ime-rv-score { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--cds-gap-sm); margin-top: var(--cds-gap-xs); }
+.ime-rv-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ime-rv-big.is-out { color: var(--color-ok); }
+.ime-rv-score-l { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ime-rv-stats { grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--cds-gap-sm) var(--cds-gap-md); margin: 0; }
+.ime-rv-stats div { min-width: 0; }
+.ime-rv-stats dt { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ime-rv-stats dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: var(--cds-font-weight-medium); overflow-wrap: anywhere; }
+.ime-rv-block { display: grid; gap: var(--cds-gap-xs); min-width: 0; padding-top: var(--cds-gap-md); border-top: 1px solid var(--color-border-line); }
+.ime-rv-block h3 { margin: 0 0 var(--cds-gap-xs); }
+.ime-rv-block .ime-note { margin: 0; }
+.ime-rv-full { line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
+.ime-rv-hook { margin: 0; display: grid; gap: 2px; }
+.ime-rv-hook dt { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs); }
+.ime-rv-hook dd { margin: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.ime-rv-transcript { max-height: 280px; overflow-y: auto; overscroll-behavior: contain; white-space: pre-line; line-height: 1.6; padding: var(--cds-pad-sm) var(--cds-pad-md); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow-wrap: anywhere; }
+.ime-rv-groups { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-md) var(--cds-gap-lg); align-items: start; }
+.ime-rv-group { min-width: 0; }
+.ime-rv-group.is-empty { display: none; }
+.ime-rv-group h4 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ime-rv-flags { table-layout: fixed; }
+.ime-rv-flags th, .ime-rv-flags td { overflow-wrap: anywhere; }
+.ime-rv-flags th:first-child { width: 58%; }
+.ime-rv-flags tr.has-why td { border-bottom: 0; padding-bottom: 0; }
+.ime-rv-flags td.ime-rv-why { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); padding-top: 2px; }
+.ime-rv-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--cds-gap-sm); }
+@container rvview (max-width: 419px) {
+  .ime-rv-lbl { display: none; }
+}
+@container rvview (min-width: 520px) {
+  .ime-rv-hero { grid-template-columns: 148px minmax(0, 1fr); grid-template-rows: auto 1fr; column-gap: var(--cds-gap-lg); }
+  .ime-rv-cover { grid-row: 1 / span 2; }
+  .ime-rv-stats { grid-column: 2; }
+}
+@container rvview (min-width: 600px) {
+  .ime-rv-groups { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; grid-template-areas: "idea script" "packaging script" "other script" ". script"; }
+  .ime-rv-group[data-group="idea"] { grid-area: idea; }
+  .ime-rv-group[data-group="script"] { grid-area: script; }
+  .ime-rv-group[data-group="packaging"] { grid-area: packaging; }
+  .ime-rv-group[data-group="other"] { grid-area: other; }
+}
+@container rvview (min-width: 760px) {
+  .ime-rv-hero { grid-template-columns: 176px minmax(0, 1fr); }
+}
+@container rv (min-width: 900px) {
+  .ime-rv { grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr); height: 720px; }
+  .ime-rv.show-view .ime-rv-list { display: grid; }
+  .ime-rv.show-list .ime-rv-view { display: block; }
+  .ime-rv-list { grid-template-rows: auto auto minmax(0, 1fr); height: 100%; }
+  .ime-rv-items { max-height: none; height: 100%; }
+  .ime-rv-view { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .ime-rv-transcript { max-height: 360px; }
+  .ime-rv-back { display: none; }
+}
+@media print {
+  .ime-rv { height: auto !important; }
+  .ime-rv.show-view .ime-rv-list, .ime-rv.show-list .ime-rv-view { display: block !important; }
+  .ime-rv-items, .ime-rv-view, .ime-rv-transcript { max-height: none !important; height: auto !important; overflow: visible !important; }
+}
+.ime-bar { position: sticky; top: 0; z-index: 6; background: var(--color-bg); padding-top: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
+.ime-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm) var(--cds-gap-md); }
+.ime-bar-top h1 { font-size: var(--cds-font-size-heading); }
+.ime-bar .ime-links { margin: 0; }
+.ime-tabs { display: flex; gap: var(--cds-gap-xs); overflow-x: auto; scrollbar-width: none; margin-top: var(--cds-gap-sm); }
+.ime-tabs::-webkit-scrollbar { display: none; }
+.ime-tab { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg-muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--cds-pad-xs) var(--cds-pad-md) var(--cds-pad-sm); cursor: pointer; white-space: nowrap; }
+.ime-tab:hover { color: var(--color-fg); }
+.ime-tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.ime-tab:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.ime-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-xl); }
+.ime-panel > * { min-width: 0; }
+.ime-panel[hidden] { display: none; }
+.ime-panel .ime-lede { margin: 0; }
+.ime-rv-bar { top: var(--ime-bar-h, 0px); }
+.ime-rv { scroll-margin-top: calc(var(--ime-bar-h, 0px) + var(--cds-gap-md)); }
+@media print { .ime-bar { position: static; } .ime-tabs { display: none; } .ime-panel[hidden] { display: grid; } }
+</style>
+
+<div class="ime">
+  <header id="header" class="ime-bar">
+    <div class="ime-bar-top">
+    <h1 id="title">Idea Mine Engine</h1>
+    <p class="ime-links"><button type="button" class="ime-link-out" id="lp-open" aria-expanded="false" aria-controls="lp-panel">＋ Log a new post</button><a class="ime-link-out" href="https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8" target="_blank" rel="noopener">Open Metronome Idea Mine ↗</a></p>
+    </div>
+    <nav class="ime-tabs" role="tablist" aria-label="Sections"><button type="button" class="ime-tab" role="tab" id="tabbtn-posts" aria-controls="tab-posts" data-tab="posts">My posts</button><button type="button" class="ime-tab" role="tab" id="tabbtn-overview" aria-controls="tab-overview" data-tab="overview">Overview</button><button type="button" class="ime-tab" role="tab" id="tabbtn-library" aria-controls="tab-library" data-tab="library">Library</button><button type="button" class="ime-tab" role="tab" id="tabbtn-flags" aria-controls="tab-flags" data-tab="flags">Flags</button><button type="button" class="ime-tab" role="tab" id="tabbtn-claims" aria-controls="tab-claims" data-tab="claims">Claims</button></nav>
+    <form class="ime-lp" id="lp-panel" hidden>
+      <label>Link to your TikTok<input id="lp-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@you/video/…" required></label>
+      <label>Note (optional)<input id="lp-note" type="text" maxlength="500" placeholder="What you're testing, e.g. Version A2 slideshow"></label>
+      <label id="lp-key-wrap">App key (once per browser, from Supabase Vault: app_log_post_key)<input id="lp-key" type="password" autocomplete="off"></label>
+      <div class="ime-lp-row"><button type="submit" class="ime-lp-go" id="lp-go">Log post</button><button type="button" class="ime-lp-link" id="lp-forget" hidden>Change key</button></div>
+      <p class="ime-lp-msg" id="lp-msg" role="status" aria-live="polite"></p>
+    </form>
+  </header>
+
+  <div class="ime-panel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview" tabindex="-1" hidden>
+    <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with transcripts from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
+  <div class="ime-tiles" id="tiles">
+    <div class="ime-tile" id="tile-videos">
+      <div class="ime-tile-label">Videos with transcripts</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="t_videos" data-source="pulse" data-field="videos_collected">—</div>
+      <div class="ime-tile-sub"><span data-draw="t_week" data-source="pulse" data-field="collected_7d">—</span> collected in the last 7 days</div>
+    </div>
+    <div class="ime-tile" id="tile-outliers">
+      <div class="ime-tile-label">Outliers (2x+ their creator's usual)</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="t_outliers" data-source="pulse" data-field="outliers">—</div>
+      <div class="ime-tile-sub">across <span data-draw="t_creators" data-source="pulse" data-field="creators">—</span> creators</div>
+    </div>
+    <div class="ime-tile" id="tile-flags">
+      <div class="ime-tile-label">Flags with a clear signal</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="t_signals" data-source="pulse" data-field="flag_signals">—</div>
+      <div class="ime-tile-sub">of <span data-draw="t_flags" data-source="pulse" data-field="flags_active">—</span> being tested</div>
+    </div>
+    <div class="ime-tile" id="tile-claims">
+      <div class="ime-tile-label">Expert claims supported</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="t_supported" data-source="pulse" data-field="claims_supported">—</div>
+      <div class="ime-tile-sub">of <span data-draw="t_claims" data-source="pulse" data-field="claims">—</span>; <span data-draw="t_moved" data-source="pulse" data-field="claims_moved_by_you">—</span> moved by your posts</div>
+    </div>
+    <div class="ime-tile" id="tile-followers">
+      <div class="ime-tile-label">Your followers</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="t_followers" data-source="pulse" data-field="my_followers">—</div>
+      <div class="ime-tile-sub">goal <span data-draw="t_goal">—</span>, which unlocks the bio link</div>
+    </div>
+    <div class="ime-tile" id="tile-median">
+      <div class="ime-tile-label">Your usual views</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="t_median" data-source="pulse" data-field="my_median_views">—</div>
+      <div class="ime-tile-sub">median of your <span data-draw="t_mine" data-source="pulse" data-field="my_videos">—</span> posts</div>
+    </div>
+  </div>
+
+  <section class="ime-section" id="top-videos">
+    <h2>Top videos, last 60 days</h2>
+    <p class="ime-note">Outlier score is a post's views divided by its creator's usual (median) views, so 5x means five times their normal. Posts under 3 days old are still gaining views. Press Review on a card to open that video in the Library tab.</p>
+    <div class="ime-cards" id="outlier-cards" data-draw="outlier_cards" data-source="outliers"></div>
+  </section>
+  </div>
+
+  <div class="ime-panel" id="tab-library" role="tabpanel" aria-labelledby="tabbtn-library" tabindex="-1" hidden>
+  <section class="ime-section" id="videos">
+    <h2>Every video</h2>
+    <p class="ime-note">Review any video Scout collected: its cover, numbers, hook, transcript and every flag measured on it. Previous and Next, or the ← and → keys, follow the list's order.</p>
+    <div class="ime-rv-wrap">
+      <div class="ime-rv show-list" id="vid-review">
+        <div class="ime-rv-list" id="vid-list">
+          <div class="ime-rv-filters">
+            <label class="ime-rv-search"><span class="ime-sr">Search videos</span><input id="vid-q" type="search" placeholder="Search captions, hooks and creators" autocomplete="off" spellcheck="false"></label>
+            <select class="dash-select" id="vid-creator" data-draw="vid_creator" data-source="videos" aria-label="Creator"></select>
+            <select class="dash-select" id="vid-format" aria-label="Format">
+              <option value="">All formats</option>
+              <option value="video">Videos</option>
+              <option value="slideshow">Slideshows</option>
+            </select>
+            <select class="dash-select" id="vid-sort" aria-label="Sort videos">
+              <option value="score">Highest score</option>
+              <option value="new">Newest first</option>
+              <option value="views">Most views</option>
+            </select>
+          </div>
+          <p class="ime-meta ime-rv-count">Showing <span data-draw="vid_shown">—</span> of <span data-draw="vid_total" data-source="videos_total">—</span> videos</p>
+          <ul class="ime-rv-items" id="vid-items" role="listbox" aria-label="Videos" data-draw="vid_list" data-source="videos"></ul>
+        </div>
+        <article class="ime-rv-view" id="vid-viewer" aria-label="Video being reviewed">
+          <div class="ime-rv-bar">
+            <button type="button" class="ime-btn ime-rv-back" id="vid-back">← All videos</button>
+            <div class="ime-rv-step">
+              <button type="button" class="ime-btn" data-vid-step="-1" aria-label="Previous video">←<span class="ime-rv-lbl"> Prev</span></button>
+              <span class="ime-meta ime-rv-pos"><span data-draw="vid_pos_i">—</span> of <span data-draw="vid_pos_n">—</span></span>
+              <button type="button" class="ime-btn" data-vid-step="1" aria-label="Next video"><span class="ime-rv-lbl">Next </span>→</button>
+            </div>
+          </div>
+          <div class="ime-rv-empty" id="vid-empty">
+            <p class="ime-empty">Pick a video from the list to review it here.</p>
+            <button type="button" class="ime-btn" id="vid-start">Start with the first video</button>
+          </div>
+          <div class="ime-rv-body" id="vid-body" hidden>
+            <span data-draw="vid_state"></span>
+            <p class="ime-failed" data-when="failed" hidden>This video didn't load.</p>
+            <p class="ime-empty" data-when="missing" hidden>This video isn't in the data anymore.</p>
+            <div class="ime-rv-hero">
+              <div class="ime-rv-cover" data-draw="vid_thumb" data-source="video" data-field="thumb" data-row="0"></div>
+              <div class="ime-rv-facts">
+                <div class="ime-rv-name" data-draw="vid_who" data-source="video" data-field="creator" data-row="0">—</div>
+                <div class="ime-meta"><span data-draw="vid_date" data-source="video" data-field="posted_at" data-row="0">—</span> · <span data-draw="vid_n" data-unit="s" data-source="video" data-field="duration_s" data-row="0">—</span><span data-when="photo" hidden> · slideshow</span></div>
+                <div class="ime-rv-score"><span class="ime-rv-big" data-draw="vid_n" data-unit="x" data-source="video" data-field="outlier_score" data-row="0">—</span><span class="ime-rv-score-l">its creator's usual views</span></div>
+                <p class="ime-meta" data-when="fresh" hidden>Under 3 days old, so still gaining views.</p>
+                <p class="ime-meta">Click the cover to watch it on TikTok.</p>
+              </div>
+              <dl class="ime-rv-stats">
+                <div><dt>Views</dt><dd data-draw="vid_n" data-source="video" data-field="views" data-row="0">—</dd></div>
+                <div><dt>Their usual</dt><dd data-draw="vid_n" data-source="video" data-field="creator_median" data-row="0">—</dd></div>
+                <div><dt>Likes</dt><dd data-draw="vid_n" data-source="video" data-field="likes" data-row="0">—</dd></div>
+                <div><dt>Comments</dt><dd data-draw="vid_n" data-source="video" data-field="comments" data-row="0">—</dd></div>
+                <div><dt>Shares</dt><dd data-draw="vid_n" data-source="video" data-field="shares" data-row="0">—</dd></div>
+                <div><dt>Saves</dt><dd data-draw="vid_n" data-source="video" data-field="saves" data-row="0">—</dd></div>
+                <div><dt>Followers</dt><dd data-draw="vid_n" data-source="video" data-field="followers" data-row="0">—</dd></div>
+              </dl>
+            </div>
+            <div class="ime-rv-block">
+              <h3>Caption</h3>
+              <p class="ime-rv-full" data-draw="vid_text" data-source="video" data-field="caption" data-row="0">—</p>
+              <p class="ime-meta" data-draw="vid_text" data-source="video" data-field="hashtags" data-row="0">—</p>
+              <p class="ime-meta">Sound: <span data-draw="vid_text" data-source="video" data-field="sound" data-row="0">—</span></p>
+            </div>
+            <div class="ime-rv-block">
+              <h3>Hook and pace</h3>
+              <dl class="ime-rv-hook">
+                <dt>Words in the first <span data-draw="vid_n" data-source="video" data-field="hook_seconds" data-row="0">—</span> seconds</dt>
+                <dd data-draw="vid_text" data-source="video" data-field="hook" data-row="0">—</dd>
+                <dt>Last line</dt>
+                <dd data-draw="vid_text" data-source="video" data-field="ending" data-row="0">—</dd>
+                <dt>Pace</dt>
+                <dd><span data-draw="vid_n" data-source="video" data-field="words" data-row="0">—</span> words at <span data-draw="vid_n" data-source="video" data-field="wpm" data-row="0">—</span> words a minute</dd>
+              </dl>
+            </div>
+            <div class="ime-rv-block">
+              <h3>Transcript</h3>
+              <p class="ime-empty" data-when="nospeech" hidden>No speech in this video, so there's no transcript.</p>
+              <div class="ime-rv-transcript" data-draw="vid_text" data-source="video" data-field="transcript" data-row="0">—</div>
+            </div>
+            <div class="ime-rv-block">
+              <h3>Flags</h3>
+              <p class="ime-note">What Scout measured on this video. Counts and timings come from rules; the rest are Claude's labels, with its reason where it gave one.</p>
+              <p class="ime-empty" data-when="noflags" hidden>No flags measured on this video yet.</p>
+              <div class="ime-rv-groups">
+                <div class="ime-rv-group" data-group="idea">
+                  <h4>Idea</h4>
+                  <table class="ime-table ime-rv-flags" data-source="video_flags" data-row-key="flag"><thead><tr><th data-field="flag">Flag</th><th data-field="value">Value</th></tr></thead><tbody data-draw="vid_flags" data-layer="idea"></tbody></table>
+                </div>
+                <div class="ime-rv-group" data-group="script">
+                  <h4>Script</h4>
+                  <table class="ime-table ime-rv-flags" data-source="video_flags" data-row-key="flag"><thead><tr><th data-field="flag">Flag</th><th data-field="value">Value</th></tr></thead><tbody data-draw="vid_flags" data-layer="script"></tbody></table>
+                </div>
+                <div class="ime-rv-group" data-group="packaging">
+                  <h4>Packaging</h4>
+                  <table class="ime-table ime-rv-flags" data-source="video_flags" data-row-key="flag"><thead><tr><th data-field="flag">Flag</th><th data-field="value">Value</th></tr></thead><tbody data-draw="vid_flags" data-layer="packaging"></tbody></table>
+                </div>
+                <div class="ime-rv-group" data-group="other">
+                  <h4>Other</h4>
+                  <table class="ime-table ime-rv-flags" data-source="video_flags" data-row-key="flag"><thead><tr><th data-field="flag">Flag</th><th data-field="value">Value</th></tr></thead><tbody data-draw="vid_flags" data-layer="other"></tbody></table>
+                </div>
+              </div>
+            </div>
+            <div class="ime-rv-foot">
+              <button type="button" class="ime-btn" data-vid-step="-1" data-vid-where="bottom">← Previous video</button>
+              <button type="button" class="ime-btn" data-vid-step="1" data-vid-where="bottom">Next video →</button>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+  <script src="vidreview.js"></script>
+  </div>
+
+  <div class="ime-panel" id="tab-flags" role="tabpanel" aria-labelledby="tabbtn-flags" tabindex="-1" hidden>
+  <section class="ime-section" id="flags">
+    <h2>Which flags separate outliers from flops</h2>
+    <p class="ime-note">Each creator's outliers (2x+ their usual views) are compared with that same creator's flops (below their usual). A bar to the right means the flag is higher, or more common, in outliers. A signal needs a clear gap across 4 or more creators; until then a flag is weak or has too little data.</p>
+    <div class="ime-chart" id="flag-chart" data-draw="flag_chart" data-source="flags"></div>
+    <h3 id="flag-table-head">Every flag</h3>
+    <div class="ime-table-wrap">
+      <table class="ime-table" id="flag-table" data-source="flags" data-row-key="flag">
+        <thead><tr><th data-field="flag">Flag</th><th data-field="layer">Layer</th><th data-field="verdict">Latest result</th><th data-field="effect">Effect</th><th data-field="outliers">Outliers</th><th data-field="flops">Flops</th><th data-field="creators">Creators</th><th data-field="evidence">What the data shows</th><th data-field="for_you">On your posts</th></tr></thead>
+        <tbody data-draw="flag_rows"></tbody>
+      </table>
+    </div>
+  </section>
+  </div>
+
+  <div class="ime-panel" id="tab-claims" role="tabpanel" aria-labelledby="tabbtn-claims" tabindex="-1" hidden>
+  <section class="ime-section" id="claims">
+    <h2>Expert claims, tested on the data</h2>
+    <p class="ime-note">Claims the Scholar pulled from Kallaway, Alex Hormozi, Adrian Per and Ali Abdaal. Market confidence comes from the creators Scout tracks and starts at 0.30. Your confidence blends it with your own posts, which count for more as you post more.</p>
+    <div class="ime-legend" id="claim-legend"><span><span class="ime-key" data-draw="k_market"></span>Market</span><span><span class="ime-key" data-draw="k_yours"></span>With your posts</span></div>
+    <div class="ime-dumbs" id="claim-chart" data-draw="claim_chart" data-source="claims"></div>
+    <h3 id="claim-table-head">Every claim</h3>
+    <div class="ime-table-wrap">
+      <table class="ime-table" id="claim-table" data-source="claims" data-row-key="id">
+        <thead><tr><th data-field="claim">Claim</th><th data-field="experts">Expert</th><th data-field="flag">Tested with</th><th data-field="status">Status</th><th data-field="market_confidence">Market</th><th data-field="confidence">With your posts</th><th data-field="for_you">On your posts</th></tr></thead>
+        <tbody data-draw="claim_rows"></tbody>
+      </table>
+    </div>
+    <h3 id="reading-head">What the Scholar read lately</h3>
+    <ul class="ime-list" id="reading-list" data-draw="reading_list" data-source="reading"></ul>
+  </section>
+  </div>
+
+  <div class="ime-panel" id="tab-posts" role="tabpanel" aria-labelledby="tabbtn-posts" tabindex="-1">
+  <div class="ime-tiles" id="my-tiles">
+    <div class="ime-tile">
+      <div class="ime-tile-label">Your followers</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="m_followers" data-source="pulse" data-field="my_followers">—</div>
+      <div class="ime-tile-sub">goal <span data-draw="m_goal">—</span>, which unlocks the bio link</div>
+    </div>
+    <div class="ime-tile">
+      <div class="ime-tile-label">Your usual views</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="m_median" data-source="pulse" data-field="my_median_views">—</div>
+      <div class="ime-tile-sub">median of your <span data-draw="m_mine" data-source="pulse" data-field="my_videos">—</span> posts</div>
+    </div>
+  </div>
+  <section class="ime-section" id="your-posts">
+    <h2>Your posts</h2>
+    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual of <span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span> views, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up. Log one with the "Log a new post" button at the top.</p>
+    <div class="ime-chart" id="post-chart" data-draw="post_chart" data-source="my_videos"></div>
+    <h3 id="postmortem-head">Post Mortems</h3>
+    <div class="ime-table-wrap">
+      <table class="ime-table" id="postmortem-table" data-source="my_posts" data-row-key="video_id">
+        <thead><tr><th data-field="caption">Post</th><th data-field="posted_at">Posted</th><th data-field="views_start">Views when logged</th><th data-field="views_24h">At 24h</th><th data-field="views_72h">At 72h</th><th data-field="followers_gained_72h">Followers gained</th><th data-field="next_check_at">Next check</th><th data-field="latest_result">Result</th></tr></thead>
+        <tbody data-draw="postmortem_rows"></tbody>
+      </table>
+    </div>
+    <p class="ime-empty" id="postmortem-empty" hidden>No post logged yet. Press "Log a new post" at the top and paste the link to start one.</p>
+    <span data-draw="postmortem_empty"></span>
+  </section>
+  </div>
+
+  <details class="ime-about" id="about">
+    <summary>How to read this page</summary>
+    <dl>
+      <dt>Outlier, flop</dt>
+      <dd>An outlier got at least 2x its creator's median views; a flop got less than the median. Only posts 3 or more days old count, since newer ones are still gaining views.</dd>
+      <dt>Flag</dt>
+      <dd>Something measured on every video, like hook type, words per second or whether there's a call to action. Scout measures some by rule, Claude labels the rest, and the Analyst and the Scholar propose new ones.</dd>
+      <dt>Effect</dt>
+      <dd>From -1 to 1, comparing each creator's outliers with their own flops. Positive means the flag is higher or more common in outliers.</dd>
+      <dt>Latest result</dt>
+      <dd>Signal: a clear gap across 4+ creators. Weak: a gap that isn't clear yet. No difference: plenty of data and no gap. Too few: not enough outliers, flops or creators. A flag becomes core after a signal on 3 of the last 5 nights.</dd>
+      <dt>Claim status and confidence</dt>
+      <dd>Supported (0.70) or contradicted (0.10) once the claim's flag shows a signal; no difference (0.15); not settled yet (0.30) until then. Your posts blend in for m / (m + 4) of the confidence, where m is the smaller of your posts that follow the claim and those that don't.</dd>
+      <dt>Post Mortem</dt>
+      <dd>Checks a logged post when you log it and 24 and 72 hours after it goes up: views, likes, shares, saves and your follower count. At 72 hours the post counts toward which claims and flags hold for you.</dd>
+    </dl>
+  </details>
+</div>
+
+<script>
+// Supabase's execute_sql answers with the rows as JSON inside a short note about untrusted data.
+// Each loader reads that JSON out; it changes no values.
+dash.loader('pulse', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+dash.loader('outliers', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+dash.loader('flags', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+dash.loader('claims', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+dash.loader('reading', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+dash.loader('my_videos', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+dash.loader('my_posts', { description: 'Reads the rows out of the Supabase answer.', fn: ({ answer }) => {
+  const text = typeof answer === 'string' ? answer : JSON.stringify(answer);
+  const m = text.match(/<untrusted-data-([\w-]+)>\s*(\[[\s\S]*\]|\{[\s\S]*\})\s*<\/untrusted-data-\1>/);
+  if (!m) throw new Error(text.slice(0, 300));
+  const rows = JSON.parse(m[2]);
+  return { columns: Object.keys(rows[0] || {}), rows };
+} });
+</script>
+
+<script>
+// Shared helpers for the drawings below (plain functions; they only format and build elements).
+window.ime = (() => {
+  const GOAL = 1000; // Kevin's goal: 1,000 followers unlocks the TikTok bio link
+  // a plain hyphen for negatives, so printed numbers read back as the numbers in the data
+  const loc = d3.formatLocale({ decimal: '.', thousands: ',', grouping: [3], currency: ['$', ''], minus: '-' });
+  const int = loc.format(',');
+  const two = loc.format('.2f');
+  const signed = loc.format('+.2f');
+  const tick = loc.format('+.1~f');
+  const day = d3.timeFormat('%b %-d');
+  const when = d3.timeFormat('%b %-d, %-I:%M %p');
+  const enc = (v) => encodeURIComponent(String(v));
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  };
+  const mark = (n, source, field, key, value) => {
+    n.setAttribute('data-source', source);
+    n.setAttribute('data-field', field);
+    if (key) n.setAttribute('data-where', `${enc(key)}=${enc(value)}`);
+    return n;
+  };
+  const link = (href, text, cls) => {
+    const a = el('a', cls, text);
+    if (href && /^https:\/\//.test(href)) { a.href = href; a.target = '_blank'; a.rel = 'noopener'; }
+    return a;
+  };
+  const failed = (host, msg) => host.append(el('p', 'ime-failed', msg || 'Failed to load'));
+  const bad = (s) => s === 'error' || s === 'declined' || s === 'missing';
+  // one number from the one-row totals
+  const num = (node, field, fmt) => {
+    const d = dash.data('pulse');
+    if (d.status !== 'loading') node.classList.remove('dash-skeleton');
+    const row = d.status === 'ok' ? d.data[0] : null;
+    const v = row ? row[field] : null;
+    node.textContent = v == null ? '—' : (fmt || int)(v);
+  };
+  const VERDICT = { signal: 'Signal', weak: 'Weak', noise: 'No difference', too_few: 'Too few' };
+  const STATUS = { supported: 'Supported', contradicted: 'Contradicted', no_difference: 'No difference',
+                   untested: 'Not settled yet', not_testable: "Can't test yet" };
+  const pill = (text, tone) => el('span', 'ime-pill' + (tone ? ' ' + tone : ''), text);
+  const tip = (host) => {
+    const t = el('div', 'ime-tip');
+    t.hidden = true;
+    host.append(t);
+    return {
+      show(ev, head, body) {
+        t.replaceChildren(el('div', 'ime-tip-head', head), ...(body ? [el('div', 'ime-tip-body', body)] : []));
+        t.hidden = false;
+        const [px, py] = d3.pointer(ev, host);
+        const w = t.offsetWidth, hw = host.clientWidth;
+        t.style.left = Math.max(0, Math.min(px + 12, hw - w)) + 'px';
+        t.style.top = (py + 14) + 'px';
+      },
+      hide() { t.hidden = true; },
+    };
+  };
+  return { GOAL, loc, int, two, signed, tick, day, when, enc, el, mark, link, failed, bad, num, VERDICT, STATUS, pill, tip };
+})();
+</script>
+
+<script>
+// Numbers in the opening sentence and the tiles
+const N = window.ime;
+dash.draw('l_videos', (el) => N.num(el, 'videos_collected'));
+dash.draw('l_creators', (el) => N.num(el, 'creators'));
+dash.draw('l_outliers', (el) => N.num(el, 'outliers'));
+dash.draw('l_signals', (el) => N.num(el, 'flag_signals'));
+dash.draw('l_supported', (el) => N.num(el, 'claims_supported'));
+dash.draw('l_claims', (el) => N.num(el, 'claims'));
+dash.draw('l_pick', () => {
+  const d = dash.data('pulse');
+  if (d.status !== 'ok' || !d.data.length) return;
+  const n = d.data[0].flag_signals || 0;
+  const want = n === 0 ? 'none' : n === 1 ? 'one' : 'some';
+  for (const s of document.querySelectorAll('#takeaway [data-when]')) s.hidden = s.dataset.when !== want;
+});
+dash.draw('t_videos', (el) => N.num(el, 'videos_collected'));
+dash.draw('t_week', (el) => N.num(el, 'collected_7d'));
+dash.draw('t_outliers', (el) => N.num(el, 'outliers'));
+dash.draw('t_creators', (el) => N.num(el, 'creators'));
+dash.draw('t_signals', (el) => N.num(el, 'flag_signals'));
+dash.draw('t_flags', (el) => N.num(el, 'flags_active'));
+dash.draw('t_supported', (el) => N.num(el, 'claims_supported'));
+dash.draw('t_claims', (el) => N.num(el, 'claims'));
+dash.draw('t_moved', (el) => N.num(el, 'claims_moved_by_you'));
+dash.draw('t_followers', (el) => N.num(el, 'my_followers'));
+dash.draw('t_goal', (el) => { el.textContent = N.int(N.GOAL); });
+dash.draw('t_median', (el) => N.num(el, 'my_median_views'));
+dash.draw('t_mine', (el) => N.num(el, 'my_videos'));
+dash.draw('p_median', (el) => N.num(el, 'my_median_views'));
+dash.draw('m_followers', (el) => N.num(el, 'my_followers'));
+dash.draw('m_goal', (el) => { el.textContent = N.int(N.GOAL); });
+dash.draw('m_median', (el) => N.num(el, 'my_median_views'));
+dash.draw('m_mine', (el) => N.num(el, 'my_videos'));
+dash.draw('k_market', (el) => { el.style.background = 'transparent'; el.style.border = '2px solid var(--cds-chart-muted)'; });
+dash.draw('k_yours', (el) => { el.style.background = dash.colors[0]; });
+</script>
+
+<script>
+// Top videos
+dash.draw('outlier_cards', (host) => {
+  const d = dash.data('outliers');
+  host.replaceChildren();
+  if (window.ime.bad(d.status)) return window.ime.failed(host);
+  if (d.status !== 'ok') return;
+  const N = window.ime;
+  if (!d.data.length) return host.append(N.el('p', 'ime-empty', 'No outliers in the last 60 days yet.'));
+  for (const r of d.data) {
+    const card = N.el('article', 'ime-card');
+    const top = N.el('div', 'ime-card-top');
+    top.append(N.link(r.url, '@' + r.creator),
+               N.mark(N.el('span', 'ime-score', r.outlier_score == null ? '—' : r.outlier_score.toFixed(1) + 'x'),
+                      'outliers', 'outlier_score', 'id', r.id));
+    const hook = N.el('div', 'ime-hook', r.hook || r.caption || '');
+    const meta = N.el('div', 'ime-meta');
+    meta.append(N.mark(N.el('span', null, N.int(r.views)), 'outliers', 'views', 'id', r.id),
+                document.createTextNode(' views vs a usual '),
+                N.mark(N.el('span', null, N.int(r.creator_median)), 'outliers', 'creator_median', 'id', r.id),
+                document.createTextNode(' · ' + (r.posted_at ? N.day(new Date(r.posted_at)) : '') +
+                                        (r.hook_type ? ' · ' + r.hook_type.replace(/_/g, ' ') + ' hook' : '')));
+    card.append(top, hook, meta);
+    // a card opens its video in the viewer under "Every video"; its creator link still opens TikTok
+    const review = N.el('button', 'ime-btn ime-card-pick', 'Review');
+    review.type = 'button';
+    card.append(review);
+    card.classList.add('is-pickable');
+    if (r.id === String(dash.params().video || '')) card.classList.add('is-current');
+    card.addEventListener('click', (ev) => {
+      if (ev.target.closest('a')) return;
+      if (window.imeTabs) window.imeTabs.show('library');
+      if (window.imeVid) window.imeVid.open(r.id, true);
+    });
+    host.append(card);
+  }
+});
+</script>
+
+<script>
+// Flags: chart and table
+dash.draw('flag_chart', (host) => {
+  const d = dash.data('flags');
+  host.replaceChildren();
+  const N = window.ime;
+  if (N.bad(d.status)) return N.failed(host);
+  if (d.status !== 'ok') return;
+  const rows = d.data.filter((r) => r.effect != null && r.verdict !== 'too_few').sort((a, b) => b.effect - a.effect);
+  if (!rows.length) return host.append(N.el('p', 'ime-empty', 'No flag has enough data to compare yet.'));
+  const W = host.clientWidth || 600, rowH = 24, top = 26, valW = 48;
+  const H = top + rows.length * rowH + 6;
+  const svg = d3.select(host).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('role', 'img').attr('aria-label', 'Effect of each flag that has enough data: bars to the right are higher or more common in outliers than in the same creator’s flops');
+  const probe = svg.append('text').attr('class', 'ime-label');
+  let labelW = 0;
+  for (const r of rows) { probe.text(r.flag); labelW = Math.max(labelW, probe.node().getComputedTextLength()); }
+  probe.remove();
+  labelW = Math.min(labelW + 10, W * 0.42);
+  const x = d3.scaleLinear().domain([-1, 1]).range([labelW, W - valW]);
+  const axis = svg.append('g').attr('transform', `translate(0,${top - 8})`)
+    .call(d3.axisTop(x).ticks(Math.max(2, Math.min(5, Math.floor((W - labelW - valW) / 70)))).tickSize(0).tickFormat(N.tick));
+  axis.select('.domain').remove();
+  svg.append('line').attr('x1', x(0)).attr('x2', x(0)).attr('y1', top - 4).attr('y2', H)
+    .style('stroke', 'var(--cds-chart-axis)');
+  const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${top + i * rowH})`);
+  g.append('text').attr('class', 'ime-label').attr('x', labelW - 8).attr('y', rowH / 2).attr('dy', '0.35em')
+    .attr('text-anchor', 'end').text((r) => r.flag);
+  g.append('rect').attr('x', (r) => Math.min(x(0), x(r.effect))).attr('y', 5).attr('height', rowH - 10)
+    .attr('width', (r) => Math.max(1, Math.abs(x(r.effect) - x(0))))
+    .style('fill', (r) => (r.verdict === 'signal' ? dash.colors[0] : 'var(--cds-chart-muted)'));
+  g.append('text').attr('x', W - valW + 6).attr('y', rowH / 2).attr('dy', '0.35em').attr('text-anchor', 'start')
+    .attr('data-source', 'flags').attr('data-field', 'effect').attr('data-where', (r) => 'flag=' + N.enc(r.flag))
+    .text((r) => N.signed(r.effect));
+  const t = N.tip(host);
+  g.append('rect').attr('width', W).attr('height', rowH).style('fill', 'transparent')
+    .on('pointerenter pointermove', (ev, r) => t.show(ev, `${r.flag} · ${N.VERDICT[r.verdict] || r.verdict} · ${N.signed(r.effect)}`, r.evidence))
+    .on('pointerleave', () => t.hide());
+});
+
+dash.draw('flag_rows', (tbody) => {
+  const d = dash.data('flags');
+  tbody.replaceChildren();
+  if (d.status !== 'ok') return;
+  const N = window.ime;
+  for (const r of d.data) {
+    const tr = document.createElement('tr');
+    tr.dataset.key = r.flag;
+    const tone = r.verdict === 'signal' ? 'good' : r.verdict === 'weak' ? 'warn' : null;
+    const cells = [
+      N.el('td', null, r.flag),
+      N.el('td', null, r.layer || ''),
+      (() => { const td = N.el('td'); td.append(N.pill(N.VERDICT[r.verdict] || r.verdict || '', tone)); return td; })(),
+      N.el('td', 'num', r.effect == null ? '—' : N.signed(r.effect)),
+      N.el('td', 'num', r.outliers == null ? '—' : N.int(r.outliers)),
+      N.el('td', 'num', r.flops == null ? '—' : N.int(r.flops)),
+      N.el('td', 'num', r.creators == null ? '—' : N.int(r.creators)),
+      N.el('td', 'wide', r.evidence || ''),
+      N.el('td', 'wide', r.for_you || ''),
+    ];
+    tr.append(...cells);
+    tbody.append(tr);
+  }
+});
+</script>
+
+<script>
+// Claims: market vs with-your-posts chart, table and recent reading
+dash.draw('claim_chart', (host) => {
+  const d = dash.data('claims');
+  host.replaceChildren();
+  const N = window.ime;
+  if (N.bad(d.status)) return N.failed(host);
+  if (d.status !== 'ok') return;
+  const rows = d.data.filter((r) => r.flag && r.status !== 'not_testable');
+  if (!rows.length) return host.append(N.el('p', 'ime-empty', 'No claim is tied to a flag yet.'));
+  const W = host.clientWidth || 600, H = 22, pad = 6;
+  const x = d3.scaleLinear().domain([0, 1]).range([pad, W - pad]);
+  const t = N.tip(host);
+  rows.forEach((r, i) => {
+    const row = N.el('div', 'ime-dumb');
+    row.append(N.el('div', 'ime-dumb-label', r.claim));
+    const svg = d3.select(row).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img')
+      .attr('aria-label', `Confidence ${N.two(r.market_confidence)} from the market, ${N.two(r.confidence)} with your posts`);
+    svg.append('line').attr('x1', x(0)).attr('x2', x(1)).attr('y1', H / 2).attr('y2', H / 2).style('stroke', 'var(--cds-chart-grid)');
+    for (const v of [0.25, 0.5, 0.75]) {
+      svg.append('line').attr('x1', x(v)).attr('x2', x(v)).attr('y1', H / 2 - 3).attr('y2', H / 2 + 3).style('stroke', 'var(--cds-chart-grid)');
+    }
+    svg.append('line').attr('x1', x(r.market_confidence)).attr('x2', x(r.confidence)).attr('y1', H / 2).attr('y2', H / 2)
+      .style('stroke', dash.colors[0]).style('stroke-width', 2);
+    svg.append('circle').attr('cx', x(r.market_confidence)).attr('cy', H / 2).attr('r', 5)
+      .style('fill', 'var(--color-bg)').style('stroke', 'var(--cds-chart-muted)').style('stroke-width', 2)
+      .attr('data-source', 'claims').attr('data-field', 'market_confidence').attr('data-where', 'id=' + N.enc(r.id));
+    svg.append('circle').attr('cx', x(r.confidence)).attr('cy', H / 2).attr('r', 5).style('fill', dash.colors[0])
+      .attr('data-source', 'claims').attr('data-field', 'confidence').attr('data-where', 'id=' + N.enc(r.id));
+    svg.append('rect').attr('width', W).attr('height', H).style('fill', 'transparent')
+      .on('pointerenter pointermove', (ev) => t.show(ev, `Market ${N.two(r.market_confidence)} → with your posts ${N.two(r.confidence)}`,
+                                                      [r.for_you, r.quote ? `“${r.quote}” (${r.experts || 'expert'})` : null].filter(Boolean).join(' ')))
+      .on('pointerleave', () => t.hide());
+    host.append(row);
+  });
+  const axisRow = N.el('div', 'ime-dumb');
+  const ax = d3.select(axisRow).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} 18`).attr('aria-hidden', 'true');
+  ax.append('g').attr('transform', 'translate(0,2)').call(d3.axisBottom(x).ticks(4).tickSize(0).tickFormat(N.two))
+    .select('.domain').remove();
+  host.append(axisRow);
+});
+
+dash.draw('claim_rows', (tbody) => {
+  const d = dash.data('claims');
+  tbody.replaceChildren();
+  if (d.status !== 'ok') return;
+  const N = window.ime;
+  for (const r of d.data) {
+    const tr = document.createElement('tr');
+    tr.dataset.key = String(r.id);
+    const claim = N.el('td', 'wide');
+    claim.append(r.source_url ? N.link(r.source_url, r.claim) : document.createTextNode(r.claim));
+    const tone = r.status === 'supported' ? 'good' : r.status === 'contradicted' ? 'bad' : null;
+    const status = N.el('td');
+    status.append(N.pill(N.STATUS[r.status] || r.status, tone));
+    const flag = r.flag ? r.flag + (r.flag_value ? ' = ' + r.flag_value : '') : '—';
+    tr.append(claim, N.el('td', null, r.experts || ''), N.el('td', null, flag), status,
+              N.el('td', 'num', r.market_confidence == null ? '—' : N.two(r.market_confidence)),
+              N.el('td', 'num', r.confidence == null ? '—' : N.two(r.confidence)),
+              N.el('td', 'wide', r.for_you || ''));
+    tbody.append(tr);
+  }
+});
+
+dash.draw('reading_list', (ul) => {
+  const d = dash.data('reading');
+  ul.replaceChildren();
+  const N = window.ime;
+  if (N.bad(d.status)) return ul.append(N.el('li', 'ime-failed', 'Failed to load'));
+  if (d.status !== 'ok') return;
+  if (!d.data.length) return ul.append(N.el('li', 'ime-empty', 'Nothing read yet.'));
+  for (const r of d.data) {
+    const li = document.createElement('li');
+    li.append(N.el('b', null, r.expert + ': '), N.link(r.url, r.title || r.url),
+              N.el('span', 'ime-meta', ' · ' + (r.status === 'failed' ? "couldn't read it" :
+                (r.claims_found == null ? '' : r.claims_found + (r.claims_found === 1 ? ' claim' : ' claims'))) +
+                (r.read_at ? ' · ' + N.day(new Date(r.read_at)) : '')));
+    ul.append(li);
+  }
+});
+</script>
+
+<script>
+// Your posts: views vs your usual, and the Post Mortem table
+dash.draw('post_chart', (host) => {
+  const d = dash.data('my_videos');
+  host.replaceChildren();
+  const N = window.ime;
+  if (N.bad(d.status)) return N.failed(host);
+  if (d.status !== 'ok') return;
+  const rows = d.data.filter((r) => r.vs_median != null);
+  if (!rows.length) return host.append(N.el('p', 'ime-empty', 'None of your posts has a score yet.'));
+  const W = host.clientWidth || 600, rowH = 26, top = 26, valW = 56;
+  const H = top + rows.length * rowH + 6;
+  const svg = d3.select(host).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`)
+    .attr('role', 'img').attr('aria-label', 'Each of your posts, views divided by your usual: bars right of the 1x line beat your usual');
+  const label = (r) => (r.posted_at ? N.day(new Date(r.posted_at)) + ' · ' : '') + (r.caption || '');
+  const labelW = Math.min(W * 0.4, 260);
+  const lo = Math.min(0.05, d3.min(rows, (r) => Math.max(r.vs_median, 0.01))), hi = Math.max(4, d3.max(rows, (r) => r.vs_median));
+  const x = d3.scaleLog().domain([lo, hi]).range([labelW, W - valW]).clamp(true);
+  const axis = svg.append('g').attr('transform', `translate(0,${top - 8})`)
+    .call(d3.axisTop(x).tickValues([0.1, 0.5, 1, 2, 5, 10, 20, 50].filter((v) => v >= lo && v <= hi)).tickSize(0)
+      .tickFormat((v) => v + 'x'));
+  axis.select('.domain').remove();
+  svg.append('line').attr('x1', x(1)).attr('x2', x(1)).attr('y1', top - 4).attr('y2', H).style('stroke', 'var(--cds-chart-reference)');
+  const g = svg.append('g').selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${top + i * rowH})`);
+  g.append('text').attr('class', 'ime-label').attr('x', 0).attr('y', rowH / 2).attr('dy', '0.35em')
+    .text((r) => label(r)).each(function () {
+      const node = this; let s = node.textContent;
+      while (s.length > 4 && node.getComputedTextLength() > labelW - 10) { s = s.slice(0, -2); node.textContent = s + '…'; }
+    });
+  g.append('rect').attr('x', (r) => Math.min(x(1), x(Math.max(r.vs_median, 0.01)))).attr('y', 5).attr('height', rowH - 10)
+    .attr('width', (r) => Math.max(1, Math.abs(x(Math.max(r.vs_median, 0.01)) - x(1))))
+    .style('fill', (r) => (r.vs_median >= 1 ? dash.colors[0] : 'var(--cds-chart-muted)'))
+    .style('opacity', (r) => (r.settled ? 1 : 0.45));
+  g.append('text').attr('x', W - valW + 6).attr('y', rowH / 2).attr('dy', '0.35em')
+    .attr('data-source', 'my_videos').attr('data-field', 'vs_median').attr('data-where', (r) => 'id=' + N.enc(r.id))
+    .text((r) => N.two(r.vs_median) + 'x');
+  const t = N.tip(host);
+  g.append('rect').attr('width', W).attr('height', rowH).style('fill', 'transparent')
+    .on('pointerenter pointermove', (ev, r) => t.show(ev, `${N.two(r.vs_median)}x your usual · ${N.int(r.views)} views`,
+      (r.caption || '') + (r.settled ? '' : ' (under 3 days old, still gaining views)') + (r.tracked ? ' · Post Mortem on' : '')))
+    .on('pointerleave', () => t.hide());
+});
+
+dash.draw('postmortem_rows', (tbody) => {
+  const d = dash.data('my_posts');
+  tbody.replaceChildren();
+  if (d.status !== 'ok') return;
+  const N = window.ime;
+  for (const r of d.data) {
+    const tr = document.createElement('tr');
+    tr.dataset.key = r.video_id || '';
+    const post = N.el('td', 'mid');
+    post.append(N.link(r.url, r.caption || r.url));
+    const v = (x) => N.el('td', 'num', x == null ? '—' : N.int(x));
+    const next = r.next_check_at ? `${r.next_check} · ${N.when(new Date(r.next_check_at))}` : (r.status === 'done' ? 'done' : '—');
+    tr.append(post, N.el('td', null, r.posted_at ? N.day(new Date(r.posted_at)) : '—'), v(r.views_start), v(r.views_24h),
+              v(r.views_72h), v(r.followers_gained_72h), N.el('td', null, next), N.el('td', 'wide', r.latest_result || ''));
+    tbody.append(tr);
+  }
+});
+
+dash.draw('postmortem_empty', () => {
+  const d = dash.data('my_posts');
+  const empty = d.status === 'ok' && d.data.length === 0;
+  for (const p of document.querySelectorAll('#postmortem-empty')) p.hidden = !empty;
+});
+</script>
+<script>
+// Log a new post: calls the log-post Edge Function directly (no Claude). Post Mortem then checks the post
+// when it's logged and 24h and 72h after it went up. The app key is kept in this browser only.
+(() => {
+  const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/log-post';
+  const KEY = 'ime.appLogPostKey';
+  const $ = (id) => document.getElementById(id);
+  const open = $('lp-open'), panel = $('lp-panel'), url = $('lp-url'), note = $('lp-note'), key = $('lp-key'),
+        keyWrap = $('lp-key-wrap'), go = $('lp-go'), forget = $('lp-forget'), msg = $('lp-msg');
+  if (!open || !panel) return;
+  let saved = '';
+  try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+  const showKey = () => { keyWrap.hidden = !!saved; forget.hidden = !saved; };
+  const say = (t, bad) => { msg.textContent = t; msg.dataset.tone = bad ? 'bad' : 'ok'; };
+  showKey();
+  open.addEventListener('click', () => {
+    const show = panel.hidden; panel.hidden = !show; open.setAttribute('aria-expanded', String(show));
+    if (show) url.focus();
+  });
+  forget.addEventListener('click', () => {
+    saved = ''; try { localStorage.removeItem(KEY); } catch (e) {}
+    showKey(); key.value = ''; key.focus(); say('');
+  });
+  panel.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const k = saved || key.value.trim();
+    if (!k) { say('Paste your app key first.', true); key.focus(); return; }
+    go.disabled = true; say('Logging…');
+    try {
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': k },
+        body: JSON.stringify({ url: url.value.trim(), note: note.value.trim() || null }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { saved = ''; try { localStorage.removeItem(KEY); } catch (e) {} showKey(); say('That app key was not accepted. Paste it again.', true); return; }
+      if (!r.ok) { say(j.error || ('Something went wrong (' + r.status + ').'), true); return; }
+      if (!saved) { saved = k; try { localStorage.setItem(KEY, k); } catch (e) {} showKey(); key.value = ''; }
+      if (j.already_logged) { say('Already tracking this post. ' + (j.next || '')); return; }
+      const c = j.checks || {};
+      say('Logged. Checks: ' + [c['24h'] && ('24h ' + c['24h']), c['72h'] && ('72h ' + c['72h'])].filter(Boolean).join('; ') + '. ' + (j.next || ''));
+      url.value = ''; note.value = '';
+    } catch (e) {
+      say('Could not reach the server. Check your connection and try again.', true);
+    } finally { go.disabled = false; }
+  });
+})();
+</script>
+<script>
+// Tabs: My posts opens first. Only the open tab is shown; charts in it redraw so they get its full width.
+(() => {
+  const bar = document.getElementById('header');
+  const btns = [...document.querySelectorAll('.ime-tab')];
+  if (!bar || !btns.length) return;
+  const setH = () => document.documentElement.style.setProperty('--ime-bar-h', bar.offsetHeight + 'px');
+  setH();
+  if (window.ResizeObserver) new ResizeObserver(setH).observe(bar);
+  let current = '';
+  const show = (k, focusTab) => {
+    if (!btns.some((b) => b.dataset.tab === k)) return;
+    const changed = k !== current;
+    current = k;
+    for (const b of btns) {
+      const on = b.dataset.tab === k;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focusTab) b.focus();
+      const p = document.getElementById('tab-' + b.dataset.tab);
+      if (p) p.hidden = !on;
+    }
+    if (!changed) return;
+    const p = document.getElementById('tab-' + k);
+    const names = new Set();
+    for (const el of p.querySelectorAll('.ime-chart[data-draw], .ime-dumbs[data-draw]')) names.add(el.dataset.draw);
+    for (const n of names) { try { dash.draw(n); } catch (e) {} }
+    if (window.scrollY > bar.offsetTop) window.scrollTo({ top: 0 });
+  };
+  btns.forEach((b, i) => {
+    b.addEventListener('click', () => show(b.dataset.tab));
+    b.addEventListener('keydown', (ev) => {
+      const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+      if (ev.key === 'Home') { ev.preventDefault(); show(btns[0].dataset.tab, true); }
+      else if (ev.key === 'End') { ev.preventDefault(); show(btns[btns.length - 1].dataset.tab, true); }
+      else if (step) { ev.preventDefault(); show(btns[(i + step + btns.length) % btns.length].dataset.tab, true); }
+    });
+  });
+  window.imeTabs = { show };
+  show('posts');
+})();
+</script>
+
+</main>
+</body>
+</html>
