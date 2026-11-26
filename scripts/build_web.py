@@ -3,7 +3,7 @@
 
 pages/engine is the source of truth for the page and its queries. This script:
   - writes web/engine/index.html: the same page, wrapped as a normal web page with a theme,
-    d3, and dash-shim.js (which gets data from the engine-data Edge Function instead of Claude)
+    d3, and dash-shim.js (which gets data from the public engine-data Edge Function instead of Claude)
   - copies pages/engine/vidreview.js to web/engine/vidreview.js
   - writes supabase/functions/engine-data/queries.ts from pages/engine/datasets/*.json
 
@@ -30,13 +30,6 @@ HEAD = """<!doctype html>
 <script src="dash-shim.js"></script>
 </head>
 <body>
-<form id="ime-gate" class="ime-gate" hidden>
-  <h2>Idea Mine Engine</h2>
-  <p>Paste your app key once on this browser. It's the Supabase Vault secret <b>app_log_post_key</b> (Project Settings, Vault).</p>
-  <input id="ime-gate-key" type="password" autocomplete="off" aria-label="App key">
-  <button type="submit">Open dashboard</button>
-  <p id="ime-gate-msg" class="ime-gate-msg" role="status"></p>
-</form>
 <button type="button" id="ime-refresh" class="ime-refresh" title="Reload the data">&#x21bb; Refresh</button>
 <main class="ime-page">
 """

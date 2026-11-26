@@ -1,9 +1,8 @@
 // A small stand-in for the Claude dashboard runtime, so the Engine page runs as a normal web page.
 // It supplies the same dash.* calls the page uses (draw, data, calc, params, onData, colors) and gets
-// each dataset from the engine-data Edge Function with Kevin's app key instead of Claude's Supabase connector.
+// each dataset from the public engine-data Edge Function instead of Claude's Supabase connector.
 (() => {
   const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/engine-data';
-  const KEY = 'ime.appLogPostKey'; // same key and storage as the "Log a new post" button
   const BASE = ['pulse', 'outliers', 'videos', 'flags', 'claims', 'reading', 'my_videos', 'my_posts'];
   const BY_VIDEO = ['video', 'video_flags'];
 
@@ -14,9 +13,6 @@
   const params = {};
   for (const [k, v] of new URLSearchParams(location.search)) params[k] = v;
   for (const n of [...BASE, ...BY_VIDEO]) store[n] = { status: 'loading', data: [] };
-
-  const getKey = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
-  const dropKey = () => { try { localStorage.removeItem(KEY); } catch (e) {} };
 
   let queued = false;
   const redraw = () => {
@@ -42,20 +38,7 @@
     }
   };
 
-  const gate = () => document.getElementById('ime-gate');
-  const askKey = (msg) => {
-    const g = gate();
-    if (!g) return;
-    g.hidden = false;
-    const m = document.getElementById('ime-gate-msg');
-    if (m) m.textContent = msg || '';
-    const i = document.getElementById('ime-gate-key');
-    if (i) i.focus();
-  };
-
   const load = async (name) => {
-    const key = getKey();
-    if (!key) { askKey(); return; }
     const old = store[name];
     if (old.status === 'ok') old.refreshing = true;
     else store[name] = { status: 'loading', data: [] };
@@ -63,9 +46,8 @@
     try {
       const body = { dataset: name };
       if (BY_VIDEO.includes(name)) body.video = String(params.video || '');
-      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': key }, body: JSON.stringify(body) });
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
-      if (r.status === 401) { dropKey(); askKey('That app key was not accepted. Paste it again.'); store[name] = { status: 'error', data: [] }; return redraw(); }
       if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
       store[name] = { status: 'ok', data: j.rows || [] };
     } catch (e) {
@@ -101,16 +83,6 @@
   };
 
   document.addEventListener('DOMContentLoaded', () => {
-    const form = document.getElementById('ime-gate');
-    if (form) form.addEventListener('submit', (ev) => {
-      ev.preventDefault();
-      const i = document.getElementById('ime-gate-key');
-      const k = (i.value || '').trim();
-      if (k.length < 32) { askKey('That key looks too short.'); return; }
-      try { localStorage.setItem(KEY, k); } catch (e) {}
-      // reload so every part of the page (the Log a new post button too) picks up the saved key
-      location.reload();
-    });
     const re = document.getElementById('ime-refresh');
     if (re) re.addEventListener('click', loadAll);
     loadAll();

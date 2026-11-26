@@ -132,9 +132,9 @@ On-demand runs are capped at 6 an hour (past that, targets wait in the queue for
 The Engine dashboard also runs as a normal website, so nothing depends on Claude to see the data or log a post.
 
 - **Site:** Vercel project `idea-mine-engine`, root directory `web/engine`, redeploys on every push to `main`.
-- **First visit:** paste the Vault secret `app_log_post_key` once per browser (Supabase > Project Settings > Vault). It's kept in that browser's localStorage only.
-- **Data:** `supabase/functions/engine-data` runs one of the dashboard's fixed, read-only queries by name (`POST {"dataset": "pulse"}`, header `x-app-key`). Deploy: `supabase functions deploy engine-data --no-verify-jwt`.
-- **Logging a post:** the "Log a new post" button calls `supabase/functions/log-post` (same key), which starts the Post Mortem.
+- **Open to anyone with the link:** viewing needs no login or key.
+- **Data:** `supabase/functions/engine-data` runs one of the dashboard's fixed, read-only queries by name (`POST {"dataset": "pulse"}`); the browser can't send SQL. Deploy: `supabase functions deploy engine-data --no-verify-jwt`.
+- **Logging a post:** the "Log a new post" button calls `supabase/functions/log-post`, which starts the Post Mortem. Only this writes, so it alone asks for the Vault secret `app_log_post_key` (once per browser, kept in localStorage).
 - **Keeping it in sync:** `pages/engine` is the source. After changing it, run `python3 scripts/build_web.py` (rewrites `web/engine/index.html`, `vidreview.js` and `engine-data/queries.ts`), commit, and redeploy `engine-data` if a query changed. `web/engine/dash-shim.js` stands in for the Claude dashboard runtime and `theme.css` for its design tokens.
 
 ## Probe

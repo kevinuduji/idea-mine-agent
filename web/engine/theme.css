@@ -61,12 +61,5 @@ html, body { margin: 0; background: var(--color-bg); color: var(--color-fg); fon
 .ime-page { max-width: 1400px; margin: 0 auto; padding: 0 24px 64px; }
 .dash-skeleton { color: transparent; background: color-mix(in srgb, var(--color-fg) 8%, transparent); border-radius: 6px; width: 3em; }
 .dash-select { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background-color: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); }
-.ime-gate { position: fixed; inset: 0; z-index: 50; display: grid; place-content: center; gap: 12px; padding: 24px; background: var(--color-bg); max-width: none; }
-.ime-gate[hidden] { display: none; }
-.ime-gate h2 { font-family: var(--font-anthropic-serif); font-weight: 400; margin: 0; }
-.ime-gate p { margin: 0; max-width: 46ch; color: var(--color-fg-muted); line-height: 1.5; }
-.ime-gate input { font: inherit; color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 8px; padding: 10px 12px; width: min(460px, 90vw); }
-.ime-gate button { font: inherit; font-weight: var(--cds-font-weight-medium); justify-self: start; color: var(--color-bg); background: var(--color-fg); border: 0; border-radius: 999px; padding: 8px 18px; cursor: pointer; }
-.ime-gate-msg { color: var(--color-fg) !important; font-weight: var(--cds-font-weight-medium); }
 .ime-refresh { position: fixed; right: 16px; bottom: 16px; z-index: 7; font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg); background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
 .ime-refresh:hover { border-color: var(--color-fg-muted); }

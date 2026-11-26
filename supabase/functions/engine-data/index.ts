@@ -3,8 +3,9 @@
 // can only ask for those by name, never send SQL.
 //   URL:     https://vqcumbutmfeyealildby.supabase.co/functions/v1/engine-data
 //   Method:  POST {"dataset": "<name>", "video": "<TikTok id, only for video and video_flags>"}
-//   Header:  x-app-key: <Vault secret app_log_post_key> (the same key the Log a new post button uses)
-// Deployed with verify_jwt = false, because the key above is the auth. Answers CORS so a browser page can call it.
+// Public on purpose: the dashboard is meant to be open to anyone with the link, and these are fixed read-only
+// queries. Writing (logging a post) stays behind the app key in log-post.
+// Deployed with verify_jwt = false. Answers CORS so a browser page can call it.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import postgres from 'npm:postgres@3.4.5'
 import { QUERIES } from './queries.ts'
@@ -14,34 +15,13 @@ const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 2,
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type, x-app-key',
+  'Access-Control-Allow-Headers': 'content-type',
 }
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS })
-
-const goodKeys = new Map<string, number>()
-
-async function authorized(req: Request): Promise<boolean> {
-  const key = (req.headers.get('x-app-key') ?? '').trim()
-  if (key.length < 32 || /\s/.test(key)) return false
-  if ((goodKeys.get(key) ?? 0) > Date.now()) return true
-  const [row] = await sql`select private.app_key_ok(${key}::text) as ok`
-  if (!row?.ok) return false
-  goodKeys.set(key, Date.now() + 10 * 60_000)
-  return true
-}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return reply({ error: 'Use POST' }, 405)
-
-  let ok = false
-  try {
-    ok = await authorized(req)
-  } catch (err) {
-    console.error('auth check failed', err)
-    return reply({ error: 'Database unavailable, try again in a minute' }, 503)
-  }
-  if (!ok) return reply({ error: 'Wrong or missing app key' }, 401)
 
   let name = '', video = ''
   try {
