@@ -82,6 +82,10 @@ Breaking the q-value formula or the m / (m + 4) weight makes 2 tests fail each.
 
 Everything else (Scout's pipeline, the flags, Analyst, Scholar, Post Mortem, MCP server, dashboards and their shims) was built for this project, with Claude as a coding agent.
 
+## Evidence
+
+`evidence/queries.sql` holds the queries behind every number in the final-project slides, and `evidence/results-2026-11-26.json` their output.
+
 ## Limits
 
 - **YouTube** can't be read: GitHub's runners get "Sign in to confirm you're not a bot" (`probe/probe_youtube.py`), so experts' YouTube videos are skipped.

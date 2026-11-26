@@ -1,0 +1,40 @@
+{
+  "run_at": "2026-11-26T05:00Z",
+  "source": "evidence/queries.sql against Supabase project vqcumbutmfeyealildby (output copied verbatim)",
+  "Q1_post_hour_by_method": [
+    {"analysis_id": 1, "name": "post_hour_ct", "verdict": "signal", "eff": -0.44, "q": 0.005, "n_creators": null, "evidence": "morning (6-11) in 11% of outliers vs 56% of flops"},
+    {"analysis_id": 2, "name": "post_hour_ct", "verdict": "weak", "eff": 0.40, "q": 0.376, "n_creators": 5, "evidence": "afternoon (12-17): +40 points in outliers vs the same creator's flops (5 creators; 48% vs 17% overall)"},
+    {"analysis_id": 12, "name": "post_hour_ct", "verdict": "weak", "eff": -0.11, "q": 0.294, "n_creators": 16, "evidence": "morning (6-11): -11 points in outliers vs the same creator's flops (16 creators; 28% vs 46% overall)"}
+  ],
+  "Q2_analyses": [
+    {"id": 1, "run_at": "11-19 18:08", "v": 1, "n": 84, "out": 27, "flop": 45},
+    {"id": 2, "run_at": "11-19 18:12", "v": 2, "n": 85, "out": 27, "flop": 46},
+    {"id": 3, "run_at": "11-19 18:14", "v": 2, "n": 85, "out": 27, "flop": 46},
+    {"id": 4, "run_at": "11-19 18:49", "v": 2, "n": 85, "out": 27, "flop": 46},
+    {"id": 5, "run_at": "11-19 19:22", "v": 2, "n": 85, "out": 27, "flop": 46},
+    {"id": 6, "run_at": "11-19 21:19", "v": 2, "n": 105, "out": 40, "flop": 51},
+    {"id": 7, "run_at": "11-20 10:51", "v": 2, "n": 145, "out": 68, "flop": 63},
+    {"id": 8, "run_at": "11-21 10:50", "v": 2, "n": 212, "out": 110, "flop": 82},
+    {"id": 9, "run_at": "11-22 10:51", "v": 2, "n": 267, "out": 140, "flop": 101},
+    {"id": 10, "run_at": "11-23 10:54", "v": 2, "n": 344, "out": 171, "flop": 133},
+    {"id": 11, "run_at": "11-24 10:52", "v": 2, "n": 383, "out": 194, "flop": 142},
+    {"id": 12, "run_at": "11-25 10:53", "v": 2, "n": 420, "out": 214, "flop": 153}
+  ],
+  "Q3_latest_ranking": [
+    {"name": "hashtag_count", "verdict": "signal", "effect": 0.33, "q": 0.014, "creators": 12, "evidence": "higher in the outlier in 66% of same-creator outlier/flop pairs (12 creators; medians 3 vs 3 overall)"},
+    {"name": "post_hour_ct", "verdict": "weak", "effect": -0.11, "q": 0.294, "creators": 16, "evidence": "morning (6-11): -11 points in outliers vs the same creator's flops (16 creators; 28% vs 46% overall)"},
+    {"name": "post_weekday_ct", "verdict": "weak", "effect": -0.11, "q": 0.235, "creators": 13, "evidence": "Sat: -11 points in outliers vs the same creator's flops (13 creators; 6% vs 12% overall)"}
+  ],
+  "Q4_transcript_sources": {"tiktok_captions": 237, "whisper": 112, "none": 85},
+  "Q5_runs_per_day": [
+    {"day": "11-18", "trigger": "push", "n": 1},
+    {"day": "11-19", "trigger": "push", "n": 1},
+    {"day": "11-19", "trigger": "workflow_dispatch", "n": 3},
+    {"day": "11-20", "trigger": "workflow_dispatch", "n": 4},
+    {"day": "11-21", "trigger": "workflow_dispatch", "n": 1},
+    {"day": "11-22", "trigger": "workflow_dispatch", "n": 2},
+    {"day": "11-23", "trigger": "workflow_dispatch", "n": 3},
+    {"day": "11-24", "trigger": "workflow_dispatch", "n": 1},
+    {"day": "11-25", "trigger": "workflow_dispatch", "n": 1}
+  ]
+}
