@@ -127,6 +127,16 @@ Scout as tools in Claude, through a custom connector. It's a Supabase Edge Funct
 
 On-demand runs are capped at 6 an hour (past that, targets wait in the queue for the next run) and stay short: 15 videos, each labeled by the LLM flags in the same run. The queue is the source of truth, so a run GitHub drops is still picked up by the next one.
 
+## Engine web app (no Claude needed)
+
+The Engine dashboard also runs as a normal website, so nothing depends on Claude to see the data or log a post.
+
+- **Site:** Vercel project `idea-mine-engine`, root directory `web/engine`, redeploys on every push to `main`.
+- **First visit:** paste the Vault secret `app_log_post_key` once per browser (Supabase > Project Settings > Vault). It's kept in that browser's localStorage only.
+- **Data:** `supabase/functions/engine-data` runs one of the dashboard's fixed, read-only queries by name (`POST {"dataset": "pulse"}`, header `x-app-key`). Deploy: `supabase functions deploy engine-data --no-verify-jwt`.
+- **Logging a post:** the "Log a new post" button calls `supabase/functions/log-post` (same key), which starts the Post Mortem.
+- **Keeping it in sync:** `pages/engine` is the source. After changing it, run `python3 scripts/build_web.py` (rewrites `web/engine/index.html`, `vidreview.js` and `engine-data/queries.ts`), commit, and redeploy `engine-data` if a query changed. `web/engine/dash-shim.js` stands in for the Claude dashboard runtime and `theme.css` for its design tokens.
+
 ## Probe
 
 `probe/` checked whether TikTok blocks GitHub-hosted runners (Azure IPs). It does not: metadata, downloads, thumbnails, captions, profile listing and hashtag pages all worked from two runners. Results live on the `probe-results` branch.
@@ -136,6 +146,8 @@ On-demand runs are capped at 6 an hour (past that, targets wait in the queue for
 - `scout/` worker (`run.py` orchestration, `tiktok.py` access, `transcribe.py` scriptbreak port, `flags.py` candidate flags, `analyst.py` flag ranking, `proposer.py` Claude-proposed flags, `scholar.py` expert claims, `claims.py` claim tests, `postmortem.py` Kevin's post checks and reports, `personal.py` what holds for him, `claude.py` Claude Code helper, `supa.py` REST client)
 - `supabase/migrations/` schema (tables, queue functions, thumbnails bucket, watchlist seed, flags, daily pg_cron trigger, MCP functions, Post Mortem)
 - `supabase/functions/scout-mcp/` the MCP server (M2)
+- `web/engine/` the standalone Engine web app on Vercel; `scripts/build_web.py` rebuilds it from `pages/engine`
+- `supabase/functions/engine-data/` and `log-post/` the web app's data and Log a post endpoints
 - `pages/` the two claude.ai pages: `engine/` (Idea Mine Engine dashboard: page, script, live queries) and `idea-mine/` (Metronome Idea Mine); see `pages/README.md` for how they stay in sync
 - `seed/` export of the old `transcripts.db`
 - `probe/` blocking tests (TikTok works from GitHub runners; YouTube captions don't)
