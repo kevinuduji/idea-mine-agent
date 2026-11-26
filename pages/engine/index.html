@@ -180,13 +180,32 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
   .ime-rv.show-view .ime-rv-list, .ime-rv.show-list .ime-rv-view { display: block !important; }
   .ime-rv-items, .ime-rv-view, .ime-rv-transcript { max-height: none !important; height: auto !important; overflow: visible !important; }
 }
+.ime-bar { position: sticky; top: 0; z-index: 6; background: var(--color-bg); padding-top: var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); }
+.ime-bar-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm) var(--cds-gap-md); }
+.ime-bar-top h1 { font-size: var(--cds-font-size-heading); }
+.ime-bar .ime-links { margin: 0; }
+.ime-tabs { display: flex; gap: var(--cds-gap-xs); overflow-x: auto; scrollbar-width: none; margin-top: var(--cds-gap-sm); }
+.ime-tabs::-webkit-scrollbar { display: none; }
+.ime-tab { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg-muted); background: none; border: 0; border-bottom: 2px solid transparent; padding: var(--cds-pad-xs) var(--cds-pad-md) var(--cds-pad-sm); cursor: pointer; white-space: nowrap; }
+.ime-tab:hover { color: var(--color-fg); }
+.ime-tab[aria-selected="true"] { color: var(--color-fg); border-bottom-color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.ime-tab:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.ime-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cds-gap-xl); }
+.ime-panel > * { min-width: 0; }
+.ime-panel[hidden] { display: none; }
+.ime-panel .ime-lede { margin: 0; }
+.ime-rv-bar { top: var(--ime-bar-h, 0px); }
+.ime-rv { scroll-margin-top: calc(var(--ime-bar-h, 0px) + var(--cds-gap-md)); }
+@media print { .ime-bar { position: static; } .ime-tabs { display: none; } .ime-panel[hidden] { display: grid; } }
 </style>
 
 <div class="ime">
-  <header id="header">
+  <header id="header" class="ime-bar">
+    <div class="ime-bar-top">
     <h1 id="title">Idea Mine Engine</h1>
-    <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with transcripts from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
     <p class="ime-links"><button type="button" class="ime-link-out" id="lp-open" aria-expanded="false" aria-controls="lp-panel">＋ Log a new post</button><a class="ime-link-out" href="https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8" target="_blank" rel="noopener">Open Metronome Idea Mine ↗</a></p>
+    </div>
+    <nav class="ime-tabs" role="tablist" aria-label="Sections"><button type="button" class="ime-tab" role="tab" id="tabbtn-posts" aria-controls="tab-posts" data-tab="posts">My posts</button><button type="button" class="ime-tab" role="tab" id="tabbtn-overview" aria-controls="tab-overview" data-tab="overview">Overview</button><button type="button" class="ime-tab" role="tab" id="tabbtn-library" aria-controls="tab-library" data-tab="library">Library</button><button type="button" class="ime-tab" role="tab" id="tabbtn-flags" aria-controls="tab-flags" data-tab="flags">Flags</button><button type="button" class="ime-tab" role="tab" id="tabbtn-claims" aria-controls="tab-claims" data-tab="claims">Claims</button></nav>
     <form class="ime-lp" id="lp-panel" hidden>
       <label>Link to your TikTok<input id="lp-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@you/video/…" required></label>
       <label>Note (optional)<input id="lp-note" type="text" maxlength="500" placeholder="What you're testing, e.g. Version A2 slideshow"></label>
@@ -196,6 +215,8 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     </form>
   </header>
 
+  <div class="ime-panel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview" tabindex="-1" hidden>
+    <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with transcripts from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
   <div class="ime-tiles" id="tiles">
     <div class="ime-tile" id="tile-videos">
       <div class="ime-tile-label">Videos with transcripts</div>
@@ -231,10 +252,12 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 
   <section class="ime-section" id="top-videos">
     <h2>Top videos, last 60 days</h2>
-    <p class="ime-note">Outlier score is a post's views divided by its creator's usual (median) views, so 5x means five times their normal. Posts under 3 days old are still gaining views. Press Review on a card to go through that video below.</p>
+    <p class="ime-note">Outlier score is a post's views divided by its creator's usual (median) views, so 5x means five times their normal. Posts under 3 days old are still gaining views. Press Review on a card to open that video in the Library tab.</p>
     <div class="ime-cards" id="outlier-cards" data-draw="outlier_cards" data-source="outliers"></div>
   </section>
+  </div>
 
+  <div class="ime-panel" id="tab-library" role="tabpanel" aria-labelledby="tabbtn-library" tabindex="-1" hidden>
   <section class="ime-section" id="videos">
     <h2>Every video</h2>
     <p class="ime-note">Review any video Scout collected: its cover, numbers, hook, transcript and every flag measured on it. Previous and Next, or the ← and → keys, follow the list's order.</p>
@@ -349,7 +372,9 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     </div>
   </section>
   <script src="vidreview.js"></script>
+  </div>
 
+  <div class="ime-panel" id="tab-flags" role="tabpanel" aria-labelledby="tabbtn-flags" tabindex="-1" hidden>
   <section class="ime-section" id="flags">
     <h2>Which flags separate outliers from flops</h2>
     <p class="ime-note">Each creator's outliers (2x+ their usual views) are compared with that same creator's flops (below their usual). A bar to the right means the flag is higher, or more common, in outliers. A signal needs a clear gap across 4 or more creators; until then a flag is weak or has too little data.</p>
@@ -362,7 +387,9 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
       </table>
     </div>
   </section>
+  </div>
 
+  <div class="ime-panel" id="tab-claims" role="tabpanel" aria-labelledby="tabbtn-claims" tabindex="-1" hidden>
   <section class="ime-section" id="claims">
     <h2>Expert claims, tested on the data</h2>
     <p class="ime-note">Claims the Scholar pulled from Kallaway, Alex Hormozi, Adrian Per and Ali Abdaal. Market confidence comes from the creators Scout tracks and starts at 0.30. Your confidence blends it with your own posts, which count for more as you post more.</p>
@@ -378,10 +405,24 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     <h3 id="reading-head">What the Scholar read lately</h3>
     <ul class="ime-list" id="reading-list" data-draw="reading_list" data-source="reading"></ul>
   </section>
+  </div>
 
+  <div class="ime-panel" id="tab-posts" role="tabpanel" aria-labelledby="tabbtn-posts" tabindex="-1">
+  <div class="ime-tiles" id="my-tiles">
+    <div class="ime-tile">
+      <div class="ime-tile-label">Your followers</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="m_followers" data-source="pulse" data-field="my_followers">—</div>
+      <div class="ime-tile-sub">goal <span data-draw="m_goal">—</span>, which unlocks the bio link</div>
+    </div>
+    <div class="ime-tile">
+      <div class="ime-tile-label">Your usual views</div>
+      <div class="ime-tile-value dash-skeleton" data-draw="m_median" data-source="pulse" data-field="my_median_views">—</div>
+      <div class="ime-tile-sub">median of your <span data-draw="m_mine" data-source="pulse" data-field="my_videos">—</span> posts</div>
+    </div>
+  </div>
   <section class="ime-section" id="your-posts">
     <h2>Your posts</h2>
-    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual of <span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span> views, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up. Log one with the button at the top.</p>
+    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual of <span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span> views, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up. Log one with the "Log a new post" button at the top.</p>
     <div class="ime-chart" id="post-chart" data-draw="post_chart" data-source="my_videos"></div>
     <h3 id="postmortem-head">Post Mortems</h3>
     <div class="ime-table-wrap">
@@ -393,6 +434,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     <p class="ime-empty" id="postmortem-empty" hidden>No post logged yet. Press "Log a new post" at the top and paste the link to start one.</p>
     <span data-draw="postmortem_empty"></span>
   </section>
+  </div>
 
   <details class="ime-about" id="about">
     <summary>How to read this page</summary>
@@ -561,6 +603,10 @@ dash.draw('t_goal', (el) => { el.textContent = N.int(N.GOAL); });
 dash.draw('t_median', (el) => N.num(el, 'my_median_views'));
 dash.draw('t_mine', (el) => N.num(el, 'my_videos'));
 dash.draw('p_median', (el) => N.num(el, 'my_median_views'));
+dash.draw('m_followers', (el) => N.num(el, 'my_followers'));
+dash.draw('m_goal', (el) => { el.textContent = N.int(N.GOAL); });
+dash.draw('m_median', (el) => N.num(el, 'my_median_views'));
+dash.draw('m_mine', (el) => N.num(el, 'my_videos'));
 dash.draw('k_market', (el) => { el.style.background = 'transparent'; el.style.border = '2px solid var(--cds-chart-muted)'; });
 dash.draw('k_yours', (el) => { el.style.background = dash.colors[0]; });
 </script>
@@ -596,6 +642,7 @@ dash.draw('outlier_cards', (host) => {
     if (r.id === String(dash.params().video || '')) card.classList.add('is-current');
     card.addEventListener('click', (ev) => {
       if (ev.target.closest('a')) return;
+      if (window.imeTabs) window.imeTabs.show('library');
       if (window.imeVid) window.imeVid.open(r.id, true);
     });
     host.append(card);
@@ -861,5 +908,47 @@ dash.draw('postmortem_empty', () => {
       say('Could not reach the server. Check your connection and try again.', true);
     } finally { go.disabled = false; }
   });
+})();
+</script>
+<script>
+// Tabs: My posts opens first. Only the open tab is shown; charts in it redraw so they get its full width.
+(() => {
+  const bar = document.getElementById('header');
+  const btns = [...document.querySelectorAll('.ime-tab')];
+  if (!bar || !btns.length) return;
+  const setH = () => document.documentElement.style.setProperty('--ime-bar-h', bar.offsetHeight + 'px');
+  setH();
+  if (window.ResizeObserver) new ResizeObserver(setH).observe(bar);
+  let current = '';
+  const show = (k, focusTab) => {
+    if (!btns.some((b) => b.dataset.tab === k)) return;
+    const changed = k !== current;
+    current = k;
+    for (const b of btns) {
+      const on = b.dataset.tab === k;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focusTab) b.focus();
+      const p = document.getElementById('tab-' + b.dataset.tab);
+      if (p) p.hidden = !on;
+    }
+    if (!changed) return;
+    const p = document.getElementById('tab-' + k);
+    const names = new Set();
+    for (const el of p.querySelectorAll('.ime-chart[data-draw], .ime-dumbs[data-draw]')) names.add(el.dataset.draw);
+    for (const n of names) { try { dash.draw(n); } catch (e) {} }
+    if (window.scrollY > bar.offsetTop) window.scrollTo({ top: 0 });
+  };
+  btns.forEach((b, i) => {
+    b.addEventListener('click', () => show(b.dataset.tab));
+    b.addEventListener('keydown', (ev) => {
+      const step = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+      if (ev.key === 'Home') { ev.preventDefault(); show(btns[0].dataset.tab, true); }
+      else if (ev.key === 'End') { ev.preventDefault(); show(btns[btns.length - 1].dataset.tab, true); }
+      else if (step) { ev.preventDefault(); show(btns[(i + step + btns.length) % btns.length].dataset.tab, true); }
+    });
+  });
+  window.imeTabs = { show };
+  show('posts');
 })();
 </script>
