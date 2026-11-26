@@ -26,3 +26,10 @@ select coalesce(transcript_source, 'none') as source, count(*)
 -- Q5. Debugging story: Scout runs per day and what started them (push = manual, workflow_dispatch = pg_cron).
 select to_char(started_at at time zone 'utc', 'MM-DD') as day, trigger, count(*)
   from public.runs where started_at >= '2026-11-18' group by 1, 2 order by 1, 2;
+
+-- Q6. Limits slide: slideshows (photo posts) vs videos from tracked creators (Kevin's own posts left out).
+select coalesce(is_photo, false) as slideshow, count(*) as videos, count(distinct creator) as creators
+  from public.videos where not coalesce(is_mine, false) group by 1 order by 1;
+
+-- Q7. Kevin's own posts.
+select count(*) from public.videos where is_mine;
