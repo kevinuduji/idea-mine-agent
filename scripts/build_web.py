@@ -43,6 +43,8 @@ TAIL = """
 def main():
     page = (SRC / 'index.html').read_text()
     WEB.mkdir(parents=True, exist_ok=True)
+    # on the web, the Idea Mine button opens the web copy instead of the Claude page
+    page = page.replace('https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8', 'https://metronome-idea-mine.vercel.app/')
     (WEB / 'index.html').write_text(HEAD + page + TAIL)
     shutil.copyfile(SRC / 'vidreview.js', WEB / 'vidreview.js')
 

@@ -137,6 +137,10 @@ The Engine dashboard also runs as a normal website, so nothing depends on Claude
 - **Logging a post:** the "Log a new post" button calls `supabase/functions/log-post`, which starts the Post Mortem. Only this writes, so it alone asks for the Vault secret `app_log_post_key` (once per browser, kept in localStorage).
 - **Keeping it in sync:** `pages/engine` is the source. After changing it, run `python3 scripts/build_web.py` (rewrites `web/engine/index.html`, `vidreview.js` and `engine-data/queries.ts`), commit, and redeploy `engine-data` if a query changed. `web/engine/dash-shim.js` stands in for the Claude dashboard runtime and `theme.css` for its design tokens.
 
+### Metronome Idea Mine on the web
+
+`web/idea-mine` is the Idea Mine page on Vercel (project `metronome-idea-mine`), run outside Claude by `claude-shim.js`. Its data is a copy taken at export time: the Claude page's **Export for web** button saves every collection and image as one ZIP, and `python3 scripts/build_idea_mine.py idea-mine-export.zip` turns it into `data.json` and `_blob/`. Edits made on the web copy are kept in that browser only. Uploads and Claude-written ideas are off there.
+
 ## Probe
 
 `probe/` checked whether TikTok blocks GitHub-hosted runners (Azure IPs). It does not: metadata, downloads, thumbnails, captions, profile listing and hashtag pages all worked from two runners. Results live on the `probe-results` branch.
