@@ -12,6 +12,18 @@
 .ime-link-out { display: inline-flex; align-items: center; gap: 6px; font-size: var(--cds-font-size-caption); color: var(--color-fg); text-decoration: none; border: 1px solid var(--color-border-line); border-radius: 999px; padding: var(--cds-pad-xs) var(--cds-pad-md); background: var(--color-panel); }
 .ime-link-out:hover { border-color: var(--color-fg-muted); }
 .ime-link-out:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+button.ime-link-out { cursor: pointer; font-family: inherit; }
+.ime-lp { margin: var(--cds-gap-md) 0 0; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); display: grid; gap: var(--cds-gap-sm); max-width: 560px; }
+.ime-lp[hidden] { display: none; }
+.ime-lp label { display: grid; gap: 4px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ime-lp input { font: inherit; color: var(--color-fg); background: transparent; border: 1px solid var(--color-border-line); border-radius: 8px; padding: var(--cds-pad-xs) var(--cds-pad-sm); min-width: 0; }
+.ime-lp input:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 1px; }
+.ime-lp-row { display: flex; gap: var(--cds-gap-sm); flex-wrap: wrap; align-items: center; }
+.ime-lp-go { font: inherit; font-weight: var(--cds-font-weight-medium); color: var(--color-panel); background: var(--color-fg); border: 0; border-radius: 999px; padding: var(--cds-pad-xs) var(--cds-pad-lg); cursor: pointer; }
+.ime-lp-go:disabled { opacity: .5; cursor: default; }
+.ime-lp-link { font: inherit; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); background: none; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.ime-lp-msg { font-size: var(--cds-font-size-caption); line-height: 1.45; margin: 0; }
+.ime-lp-msg[data-tone="bad"] { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
 .ime-note { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin: 0 0 var(--cds-gap-md); max-width: 78ch; line-height: 1.45; }
 .ime-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); }
 .ime-tile { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
@@ -174,7 +186,14 @@
   <header id="header">
     <h1 id="title">Idea Mine Engine</h1>
     <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with transcripts from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
-    <p class="ime-links"><a class="ime-link-out" href="https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8" target="_blank" rel="noopener">Open Metronome Idea Mine ↗</a></p>
+    <p class="ime-links"><button type="button" class="ime-link-out" id="lp-open" aria-expanded="false" aria-controls="lp-panel">＋ Log a new post</button><a class="ime-link-out" href="https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8" target="_blank" rel="noopener">Open Metronome Idea Mine ↗</a></p>
+    <form class="ime-lp" id="lp-panel" hidden>
+      <label>Link to your TikTok<input id="lp-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@you/video/…" required></label>
+      <label>Note (optional)<input id="lp-note" type="text" maxlength="500" placeholder="What you're testing, e.g. Version A2 slideshow"></label>
+      <label id="lp-key-wrap">App key (once per browser, from Supabase Vault: app_log_post_key)<input id="lp-key" type="password" autocomplete="off"></label>
+      <div class="ime-lp-row"><button type="submit" class="ime-lp-go" id="lp-go">Log post</button><button type="button" class="ime-lp-link" id="lp-forget" hidden>Change key</button></div>
+      <p class="ime-lp-msg" id="lp-msg" role="status" aria-live="polite"></p>
+    </form>
   </header>
 
   <div class="ime-tiles" id="tiles">
@@ -362,7 +381,7 @@
 
   <section class="ime-section" id="your-posts">
     <h2>Your posts</h2>
-    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual of <span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span> views, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up.</p>
+    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual of <span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span> views, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up. Log one with the button at the top.</p>
     <div class="ime-chart" id="post-chart" data-draw="post_chart" data-source="my_videos"></div>
     <h3 id="postmortem-head">Post Mortems</h3>
     <div class="ime-table-wrap">
@@ -371,7 +390,7 @@
         <tbody data-draw="postmortem_rows"></tbody>
       </table>
     </div>
-    <p class="ime-empty" id="postmortem-empty" hidden>No post logged yet. Tell Claude "I posted" with the link to start one.</p>
+    <p class="ime-empty" id="postmortem-empty" hidden>No post logged yet. Press "Log a new post" at the top and paste the link to start one.</p>
     <span data-draw="postmortem_empty"></span>
   </section>
 
@@ -798,4 +817,49 @@ dash.draw('postmortem_empty', () => {
   const empty = d.status === 'ok' && d.data.length === 0;
   for (const p of document.querySelectorAll('#postmortem-empty')) p.hidden = !empty;
 });
+</script>
+<script>
+// Log a new post: calls the log-post Edge Function directly (no Claude). Post Mortem then checks the post
+// when it's logged and 24h and 72h after it went up. The app key is kept in this browser only.
+(() => {
+  const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/log-post';
+  const KEY = 'ime.appLogPostKey';
+  const $ = (id) => document.getElementById(id);
+  const open = $('lp-open'), panel = $('lp-panel'), url = $('lp-url'), note = $('lp-note'), key = $('lp-key'),
+        keyWrap = $('lp-key-wrap'), go = $('lp-go'), forget = $('lp-forget'), msg = $('lp-msg');
+  if (!open || !panel) return;
+  let saved = '';
+  try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+  const showKey = () => { keyWrap.hidden = !!saved; forget.hidden = !saved; };
+  const say = (t, bad) => { msg.textContent = t; msg.dataset.tone = bad ? 'bad' : 'ok'; };
+  showKey();
+  open.addEventListener('click', () => {
+    const show = panel.hidden; panel.hidden = !show; open.setAttribute('aria-expanded', String(show));
+    if (show) url.focus();
+  });
+  forget.addEventListener('click', () => {
+    saved = ''; try { localStorage.removeItem(KEY); } catch (e) {}
+    showKey(); key.value = ''; key.focus(); say('');
+  });
+  panel.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const k = saved || key.value.trim();
+    if (!k) { say('Paste your app key first.', true); key.focus(); return; }
+    go.disabled = true; say('Logging…');
+    try {
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': k },
+        body: JSON.stringify({ url: url.value.trim(), note: note.value.trim() || null }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { saved = ''; try { localStorage.removeItem(KEY); } catch (e) {} showKey(); say('That app key was not accepted. Paste it again.', true); return; }
+      if (!r.ok) { say(j.error || ('Something went wrong (' + r.status + ').'), true); return; }
+      if (!saved) { saved = k; try { localStorage.setItem(KEY, k); } catch (e) {} showKey(); key.value = ''; }
+      if (j.already_logged) { say('Already tracking this post. ' + (j.next || '')); return; }
+      const c = j.checks || {};
+      say('Logged. Checks: ' + [c['24h'] && ('24h ' + c['24h']), c['72h'] && ('72h ' + c['72h'])].filter(Boolean).join('; ') + '. ' + (j.next || ''));
+      url.value = ''; note.value = '';
+    } catch (e) {
+      say('Could not reach the server. Check your connection and try again.', true);
+    } finally { go.disabled = false; }
+  });
+})();
 </script>
