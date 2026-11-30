@@ -1,6 +1,6 @@
 """Analyst (M3), part 1: which candidate flags predict outliers.
 
-Runs after Scout's daily run. For every flag it compares outliers (2x or more their creator's median views) with
+Runs after Scout's weekly run. For every flag it compares outliers (2x or more their creator's median views) with
 flops (below the creator's median), using settled posts only (3+ days old) and leaving out Kevin's own.
 
 The comparison happens inside each creator: a creator's outliers against that same creator's flops. Outlier scores

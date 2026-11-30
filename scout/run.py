@@ -1,6 +1,6 @@
 """Scout run: watchlist -> scrape_queue -> videos (metadata, transcript, thumbnail) in Supabase.
 
-  python -m scout.run                                  daily run (what the cron does)
+  python -m scout.run                                  weekly run (what the cron does)
 
 Watchlist seeds are creators, hashtags and keywords (TikTok search). Each seed queues round(max_per_run * weight)
 new videos a run; Kevin's 👍/👎 on videos a seed found move its weight (refresh_watchlist_weights).
@@ -387,7 +387,7 @@ class Scout:
         log(f"imported {n} transcripts from the old transcriber; {queued} queued for metadata + thumbnails")
 
     def run(self, urls=None, watchlist=True, postmortem=False):
-        """watchlist=False is the on-demand `queue` mode: skip the daily watchlist pass and only work what's
+        """watchlist=False is the on-demand `queue` mode: skip the weekly watchlist pass and only work what's
         queued (collect_video / collect_creator / collect_hashtag from the MCP server queue at priority 10).
         postmortem=True is the hourly Post Mortem run: Kevin's profile, a few queued videos, then the checks due.
         Every mode ends by taking the Post Mortem checks that are due (scout/postmortem.py)."""

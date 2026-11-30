@@ -1,7 +1,7 @@
 -- Watchlist preferences: keyword seeds, a learned weight per seed, and Kevin's 👍/👎 on collected videos.
--- A seed's daily take = round(max_per_run * weight), at least 1. Each like on a video it found adds 0.25 to its
+-- A seed's take per run = round(max_per_run * weight), at least 1. Each like on a video it found adds 0.25 to its
 -- weight and each dislike takes 0.25 off (kept between 0.25 and 3), so seeds that bring in videos Kevin likes
--- get collected more. Scout calls refresh_watchlist_weights() at the start of every daily run.
+-- get collected more. Scout calls refresh_watchlist_weights() at the start of every watchlist run.
 
 -- 1. Watchlist: allow keyword seeds + a learned weight
 alter table public.watchlist drop constraint if exists watchlist_kind_check;

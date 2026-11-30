@@ -9,7 +9,7 @@ The engine behind Idea Mine: agents that collect short-form TikTok videos, learn
 
 | Agent | Milestone | Status |
 |---|---|---|
-| Scout: daily TikTok collection + candidate flags into Supabase | M1 | live |
+| Scout: weekly TikTok collection + candidate flags into Supabase | M1 | live |
 | MCP server: Scout as tools in Claude (`collect_video`, `collect_creator`, `collect_hashtag`, `get_new_outliers`, `get_video`, `get_flag_ranking`, `get_claims`, `log_my_post`, `get_my_posts`, `scout_status`) | M2 | live |
 | Analyst: nightly flag ranking, Claude-proposed flags, expert claims tested against the data (Scholar) | M3 | live |
 | Post Mortem: Kevin's posts checked at 24h and 72h; claim confidence blends market data with his own posts | M4 | live |
@@ -98,7 +98,7 @@ Everything else (Scout's pipeline, the flags, Analyst, Scholar, Post Mortem, MCP
 
 ## Scout
 
-Runs on GitHub Actions every morning (`.github/workflows/scout.yml`). The clock is a Supabase pg_cron job, `scout-daily`, that starts the workflow through GitHub's workflow_dispatch API at 10:41 UTC, because GitHub's own scheduler skipped runs. Its GitHub token (fine-grained, this repo only, Actions read/write, expires after a year) is the Vault secret `github_dispatch_token`.
+Runs on GitHub Actions once a week (`.github/workflows/scout.yml`). The clock is a Supabase pg_cron job, `scout-weekly`, that starts the workflow through GitHub's workflow_dispatch API on Mondays at 10:41 UTC, because GitHub's own scheduler skipped runs. Its GitHub token (fine-grained, this repo only, Actions read/write, expires after a year) is the Vault secret `github_dispatch_token`.
 
 1. Queues every active `watchlist` row (creators, hashtags) in `scrape_queue`.
 2. Lists each creator's latest 30 posts with yt-dlp, refreshes their counts (`video_metrics` keeps daily snapshots) and the creator's median views.
@@ -119,7 +119,7 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | Collect specific videos now | ask Claude (Scout connector's `collect_video`); or Actions > scout > Run workflow, paste URLs; or put URLs in `scout/run.txt` and push |
 | Work only what's queued | mode `queue` (no watchlist pass; what the MCP server's collect tools start) |
 | Start a run from Supabase | `select private.dispatch_scout('run');` (or `'dry-run'`, `'flags'`); GitHub's reply is in `net._http_response` (204 = started) |
-| Stop or move the daily run | `select cron.unschedule('scout-daily');` or re-run `cron.schedule('scout-daily', '<new cron>', ...)` |
+| Stop or move the weekly run | `select cron.unschedule('scout-weekly');` or re-run `cron.schedule('scout-weekly', '<new cron>', ...)` |
 | Test without Supabase | first line of `scout/run.txt` = `dry-run` (report lands in the run's `scout-out` artifact) |
 | Only (re)compute flags | first line = `flags` |
 | Only rerun the Analyst | first line = `analyze`, or `select private.dispatch_scout('analyze', 'sql');` |
@@ -135,11 +135,11 @@ The transcript core is ported from `transcriber/scriptbreak.py`: same media form
 | GitHub Actions (private repo) | 2,000 min/month | ~5 to 12 min/run; captions skip Whisper; 40 videos/run cap |
 | Supabase database | 500 MB | text + metadata only; worker stops collecting at 450 MB (`scout_usage()`) |
 | Supabase storage | 1 GB | one ~10 KB thumbnail per video, no MP4s; stops at 900 MB |
-| Supabase pausing | 7 idle days | daily writes keep it active |
+| Supabase pausing | 7 idle days | Scholar's daily writes keep it active |
 
 ## Analyst (M3, part 1: flag ranking)
 
-`scout/analyst.py` runs after every daily run (and in `flags` / `analyze` runs). For each flag it compares **outliers** (2x+ their creator's median views) with **flops** (below the median), on settled posts (3+ days old, Kevin's own left out), **inside each creator**: a creator's outliers against that same creator's flops. Outlier scores are relative to each creator's median, so pooling creators mostly picks up creator habits (method 1 did, and its first "signal" was morning posts, from five creators who always post in the morning).
+`scout/analyst.py` runs after every weekly run (and in `flags` / `analyze` runs). For each flag it compares **outliers** (2x+ their creator's median views) with **flops** (below the median), on settled posts (3+ days old, Kevin's own left out), **inside each creator**: a creator's outliers against that same creator's flops. Outlier scores are relative to each creator's median, so pooling creators mostly picks up creator habits (method 1 did, and its first "signal" was morning posts, from five creators who always post in the morning).
 
 | Flag type | Within-creator comparison |
 |---|---|
