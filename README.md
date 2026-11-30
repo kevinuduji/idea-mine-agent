@@ -15,6 +15,10 @@ The engine behind Idea Mine: agents that collect short-form TikTok videos, learn
 | Post Mortem: Kevin's posts checked at 24h and 72h; claim confidence blends market data with his own posts | M4 | live |
 | Dashboards: the two sites above (`web/`), built from the claude.ai pages in `pages/` | | live |
 
+## Scope change
+
+My proposal was the Autopilot QA Pipeline (Notion requests in, QA-checked iOS builds out). I built Idea Mine Agent instead, starting Nov 18 at commit 531d698. Prof. Witchel approved the Idea Mine idea.
+
 ## Quick start
 
 Requires Python 3.12 (CI uses 3.12; 3.13 also works for the tests) and ffmpeg for Whisper fallback transcripts.
