@@ -1,0 +1,6 @@
+transcripts.db
+uploads/
+tmp/
+server.log
+__pycache__/
+.python

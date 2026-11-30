@@ -1,1 +1,1 @@
-"""Scout: daily TikTok collection for Idea Mine (metadata, transcript, thumbnail -> Supabase)."""
+"""Scout: weekly TikTok collection for Idea Mine (metadata, transcript, thumbnail -> Supabase)."""

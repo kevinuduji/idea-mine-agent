@@ -307,6 +307,44 @@ def list_hashtag(tag, limit):
     return out[:limit]
 
 
+def list_search(query, limit):
+    """Top video results for a keyword search as itemStructs. Needs Playwright + Chromium.
+    TikTok sometimes gates search for logged-out visitors; an empty page raises TikTokError."""
+    from urllib.parse import quote
+    from playwright.sync_api import sync_playwright
+    items = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=True, args=["--disable-blink-features=AutomationControlled"])
+        page = browser.new_context(user_agent=UA, locale="en-US", viewport={"width": 1280, "height": 900}).new_page()
+
+        def on_response(resp):
+            if "/api/search/item/full" in resp.url or "/api/search/general/full" in resp.url:
+                try:
+                    data = resp.json()
+                    items.extend(data.get("item_list") or [])
+                    items.extend(d["item"] for d in data.get("data") or [] if isinstance(d, dict) and d.get("item"))
+                except Exception:  # noqa: BLE001
+                    pass
+
+        page.on("response", on_response)
+        page.goto(f"https://www.tiktok.com/search/video?q={quote(query)}", wait_until="domcontentloaded", timeout=45000)
+        page.wait_for_timeout(7000)
+        for _ in range(4):
+            if len(items) >= limit:
+                break
+            page.mouse.wheel(0, 4000)
+            page.wait_for_timeout(3000)
+        browser.close()
+    seen, out = set(), []
+    for it in items:
+        if it.get("id") and it["id"] not in seen:
+            seen.add(it["id"])
+            out.append(it)
+    if not out:
+        raise TikTokError(f"search '{query}': no posts loaded")
+    return out[:limit]
+
+
 # ---------- media ----------
 
 def download_media(url, dest_dir):

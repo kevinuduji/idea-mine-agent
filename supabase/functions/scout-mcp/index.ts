@@ -47,17 +47,18 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 
 function buildServer() {
   const server = new McpServer(
-    { name: 'scout', version: '1.2.0' },
+    { name: 'scout', version: '1.3.0' },
     {
       instructions:
         "Scout collects TikTok videos (metadata, transcript, thumbnail and candidate flags) into Kevin's Idea Mine " +
-        "database every morning, and on demand through the collect_* tools. outlier_score = views divided by the " +
+        'database every Monday morning, and on demand through the collect_* tools. outlier_score = views divided by the ' +
         "creator's median views, so 3 means three times their usual. Collection runs on GitHub Actions and takes a " +
-        'few minutes; scout_status shows progress, and get_video shows the result. Every night the Analyst ranks ' +
+        'few minutes; scout_status shows progress, and get_video shows the result. After every collection the Analyst ranks ' +
         'which candidate flags separate outliers from flops (get_flag_ranking), and tests expert claims from ' +
         'Kallaway, Hormozi, Adrian Per and Ali Abdaal against them (get_claims). When Kevin says he posted a TikTok, ' +
         'call log_my_post: Post Mortem checks it 24 and 72 hours after it went up and updates which claims and ' +
-        'flags hold for him (get_my_posts).',
+        'flags hold for him (get_my_posts). When Kevin likes or dislikes a collected video, call rate_video: it ' +
+        'steers which watchlist seeds Scout collects more of.',
     },
   )
 
@@ -74,10 +75,10 @@ function buildServer() {
     title: 'Collect a TikTok creator',
     description:
       "Refresh a creator's latest 30 posts (views, median, outlier scores) and collect their 5 newest uncollected " +
-      'videos. Set watch to true to also add them to the daily watchlist.',
+      'videos. Set watch to true to also add them to the weekly watchlist.',
     inputSchema: {
       handle: z.string().describe('TikTok handle: @name, name, or a profile link'),
-      watch: z.boolean().optional().describe('Also add to the daily watchlist (default false)'),
+      watch: z.boolean().optional().describe('Also add to the weekly watchlist (default false)'),
     },
     annotations: COLLECT,
   }, ({ handle, watch }) => run(sql`select private.mcp_collect('creator', ${handle}::text, ${watch ?? false}::boolean) as r`))
@@ -86,10 +87,10 @@ function buildServer() {
     title: 'Collect a TikTok hashtag',
     description:
       "List a hashtag's top posts and collect the 5 most viewed ones Scout doesn't have yet. " +
-      'Set watch to true to also add it to the daily watchlist.',
+      'Set watch to true to also add it to the weekly watchlist.',
     inputSchema: {
       tag: z.string().describe('Hashtag: #tag, tag, or a tiktok.com/tag link'),
-      watch: z.boolean().optional().describe('Also add to the daily watchlist (default false)'),
+      watch: z.boolean().optional().describe('Also add to the weekly watchlist (default false)'),
     },
     annotations: COLLECT,
   }, ({ tag, watch }) => run(sql`select private.mcp_collect('hashtag', ${tag}::text, ${watch ?? false}::boolean) as r`))
@@ -163,6 +164,21 @@ function buildServer() {
     },
     annotations: COLLECT,
   }, ({ url, note }) => run(sql`select private.mcp_log_post(${url}::text, ${note ?? null}::text) as r`))
+
+  server.registerTool('rate_video', {
+    title: 'Rate a collected video',
+    description:
+      "Kevin's like (1) or dislike (-1) on a video Scout collected; 0 clears it. Each rating moves the weight of the " +
+      'watchlist seed (creator, hashtag or keyword) that found the video by 0.25, so seeds that bring in videos he ' +
+      'likes get more of their videos collected each week. Returns the seed and its new weight.',
+    inputSchema: {
+      video: z.string().describe('TikTok video link or id'),
+      rating: z.number().int().min(-1).max(1).describe('1 = like, -1 = dislike, 0 = clear'),
+      note: z.string().optional().describe('Why, if he said'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ video, rating, note }) =>
+    run(sql`select private.mcp_rate_video(${video}::text, ${rating}::int, ${note ?? null}::text) as r`))
 
   server.registerTool('get_my_posts', {
     title: 'Get my Post Mortems',

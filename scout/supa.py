@@ -55,12 +55,14 @@ class Supabase:
         params = {k: f"eq.{v}" for k, v in match.items()}
         self._json("PATCH", f"/rest/v1/{table}", values, params=params, prefer="return=minimal")
 
-    def update_in(self, table, column, values_in, values, chunk=100):
-        """PATCH every row whose column is in values_in (chunked to keep URLs short)."""
+    def update_in(self, table, column, values_in, values, chunk=100, **filters):
+        """PATCH every row whose column is in values_in (chunked to keep URLs short). Extra PostgREST filters
+        (like found_via="is.null") narrow it further."""
         values_in = list(values_in)
         for i in range(0, len(values_in), chunk):
             part = ",".join(str(x) for x in values_in[i:i + chunk])
-            self._json("PATCH", f"/rest/v1/{table}", values, params={column: f"in.({part})"}, prefer="return=minimal")
+            self._json("PATCH", f"/rest/v1/{table}", values, params={column: f"in.({part})", **filters},
+                       prefer="return=minimal")
 
     def rpc(self, fn, **args):
         r = self._json("POST", f"/rest/v1/rpc/{fn}", args)
