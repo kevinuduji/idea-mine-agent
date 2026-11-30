@@ -5,7 +5,7 @@ The engine behind Idea Mine: agents that collect short-form TikTok videos, learn
 | Live | Link |
 |---|---|
 | Idea Mine Engine (dashboard, live Supabase data, Log a new post) | https://idea-mine-engine.vercel.app |
-| Metronome Idea Mine (hand-built library, copy from the latest export) | https://metronome-idea-mine.vercel.app |
+| Metronome Idea Mine (research videos) | https://metronome-idea-mine.vercel.app |
 
 | Agent | Milestone | Status |
 |---|---|---|
