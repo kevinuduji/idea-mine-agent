@@ -1,0 +1,9 @@
+{
+  "run_at": "2026-11-30T23:40Z",
+  "source": "evidence/queries.sql Q8 against Supabase project vqcumbutmfeyealildby (output copied verbatim)",
+  "Q8_content_flags": [
+    {"analysis_id": 1, "n_videos": 84, "method_version": 1, "name": "promised_payoff", "verdict": "weak", "eff": -0.29, "q": 0.683, "n_creators": null, "evidence": "true in 47% of outliers vs 76% of flops"},
+    {"analysis_id": 17, "n_videos": 656, "method_version": 2, "name": "promised_payoff", "verdict": "weak", "eff": 0.06, "q": 0.574, "n_creators": 15, "evidence": "true: +6 points in outliers vs the same creator's flops (15 creators; 62% vs 59% overall)"},
+    {"analysis_id": 17, "n_videos": 656, "method_version": 2, "name": "teaches_repeatable_method", "verdict": "weak", "eff": 0.18, "q": 0.046, "n_creators": 16, "evidence": "true: +18 points in outliers vs the same creator's flops (16 creators; 46% vs 35% overall)"}
+  ]
+}

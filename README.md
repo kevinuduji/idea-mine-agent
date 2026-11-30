@@ -88,7 +88,7 @@ Everything else (Scout's pipeline, the flags, Analyst, Scholar, Post Mortem, MCP
 
 ## Evidence
 
-`evidence/queries.sql` holds the queries behind every number in the final-project slides, and `evidence/results-2026-11-26.json` their output.
+`evidence/queries.sql` holds the queries behind every number in the final-project slides, and `evidence/results-2026-11-26.json` their output (Q8: `evidence/results-2026-11-30.json`).
 
 ## Limits
 

@@ -33,3 +33,14 @@ select coalesce(is_photo, false) as slideshow, count(*) as videos, count(distinc
 
 -- Q7. Kevin's own posts.
 select count(*) from public.videos where is_mine;
+
+-- Q8. Content flags for the slides (run 2026-11-30): promised_payoff mixed across creators
+--     (analysis 1, method 1, 84 videos) vs within each creator (analysis 17, method 2, 656 videos),
+--     and teaches_repeatable_method on analysis 17. Output in results-2026-11-30.json.
+select fs.analysis_id, a.n_videos, a.method_version, f.name, fs.verdict, round(fs.effect, 2) as eff,
+       round(fs.q_value, 3) as q, fs.n_creators, fs.evidence
+  from public.flag_scores fs
+  join public.flags f on f.id = fs.flag_id
+  join public.analyses a on a.id = fs.analysis_id
+ where f.name in ('promised_payoff', 'teaches_repeatable_method') and fs.analysis_id in (1, 17)
+ order by f.name, 1;
