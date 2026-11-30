@@ -47,7 +47,7 @@ const READ = { readOnlyHint: true, destructiveHint: false, idempotentHint: true,
 
 function buildServer() {
   const server = new McpServer(
-    { name: 'scout', version: '1.2.0' },
+    { name: 'scout', version: '1.3.0' },
     {
       instructions:
         "Scout collects TikTok videos (metadata, transcript, thumbnail and candidate flags) into Kevin's Idea Mine " +
@@ -57,7 +57,8 @@ function buildServer() {
         'which candidate flags separate outliers from flops (get_flag_ranking), and tests expert claims from ' +
         'Kallaway, Hormozi, Adrian Per and Ali Abdaal against them (get_claims). When Kevin says he posted a TikTok, ' +
         'call log_my_post: Post Mortem checks it 24 and 72 hours after it went up and updates which claims and ' +
-        'flags hold for him (get_my_posts).',
+        'flags hold for him (get_my_posts). When Kevin likes or dislikes a collected video, call rate_video: it ' +
+        'steers which watchlist seeds Scout collects more of.',
     },
   )
 
@@ -163,6 +164,21 @@ function buildServer() {
     },
     annotations: COLLECT,
   }, ({ url, note }) => run(sql`select private.mcp_log_post(${url}::text, ${note ?? null}::text) as r`))
+
+  server.registerTool('rate_video', {
+    title: 'Rate a collected video',
+    description:
+      "Kevin's like (1) or dislike (-1) on a video Scout collected; 0 clears it. Each rating moves the weight of the " +
+      'watchlist seed (creator, hashtag or keyword) that found the video by 0.25, so seeds that bring in videos he ' +
+      'likes get more of their videos collected each day. Returns the seed and its new weight.',
+    inputSchema: {
+      video: z.string().describe('TikTok video link or id'),
+      rating: z.number().int().min(-1).max(1).describe('1 = like, -1 = dislike, 0 = clear'),
+      note: z.string().optional().describe('Why, if he said'),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  }, ({ video, rating, note }) =>
+    run(sql`select private.mcp_rate_video(${video}::text, ${rating}::int, ${note ?? null}::text) as r`))
 
   server.registerTool('get_my_posts', {
     title: 'Get my Post Mortems',

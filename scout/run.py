@@ -1,6 +1,9 @@
 """Scout run: watchlist -> scrape_queue -> videos (metadata, transcript, thumbnail) in Supabase.
 
   python -m scout.run                                  daily run (what the cron does)
+
+Watchlist seeds are creators, hashtags and keywords (TikTok search). Each seed queues round(max_per_run * weight)
+new videos a run; Kevin's 👍/👎 on videos a seed found move its weight (refresh_watchlist_weights).
   python -m scout.run --url URL [URL ...]              collect specific videos now
   python -m scout.run --mode dry-run --handle H --url U   no Supabase; writes out/report.json + thumbnails
   python -m scout.run --mode import                    load seed/transcripts_db.json, then a normal run
@@ -89,7 +92,7 @@ def collect_video(url, workdir, need_transcript=True):
 class Scout:
     def __init__(self, db, trigger):
         self.db, self.trigger = db, trigger
-        self.stats = {k: 0 for k in ("profiles", "hashtags", "listed", "queued", "collected", "captions",
+        self.stats = {k: 0 for k in ("profiles", "hashtags", "searches", "listed", "queued", "collected", "captions",
                                      "whisper", "no_speech", "failed", "gone", "source_errors")}
         self.errors = []
         self.run_id = None
@@ -161,6 +164,25 @@ class Scout:
         rows = self.db.select("videos", select="id", id=f"in.({','.join(ids)})", collected_at="not.is.null")
         return {r["id"] for r in rows}
 
+    # ----- watchlist preferences -----
+
+    def watch(self, kind):
+        """Watchlist entries of one kind, keyed by value."""
+        return {w["value"]: w for w in self.db.select("watchlist", select="id,value,max_per_run,weight,format",
+                                                       kind=f"eq.{kind}")}
+
+    @staticmethod
+    def per_run(w):
+        """How many new videos a seed queues this run: max_per_run scaled by the weight Kevin's ratings gave it."""
+        base = w.get("max_per_run") or config.PER_CREATOR
+        return max(1, round(base * float(w.get("weight") or 1)))
+
+    def mark_found(self, urls, w):
+        """Remember which seed found these videos, so ratings on them move that seed's weight."""
+        ids = [i for i in (tiktok.video_id(u) for u in urls) if i]
+        if w.get("id") and ids:
+            self.db.update_in("videos", "id", ids, {"found_via": w["id"]}, found_via="is.null")
+
     # ----- creators -----
 
     def save_creator(self, handle, entries, stats=None):
@@ -229,7 +251,7 @@ class Scout:
     # ----- handlers -----
 
     def process_profiles(self):
-        watch = {w["value"]: w for w in self.db.select("watchlist", select="value,max_per_run,format", kind="eq.creator")}
+        watch = self.watch("creator")
         for q in self.db.rpc("claim_queue", p_kind="profile", p_limit=500) or []:
             handle = q["url"].rstrip("/").rsplit("@", 1)[-1]
             try:
@@ -253,8 +275,9 @@ class Scout:
                     # Kevin's own posts are all collected: they're the baseline Post Mortem compares against.
                     n = self.enqueue(fresh, source="profile", priority=8)
                 else:
-                    n = self.enqueue(fresh[:w.get("max_per_run") or config.PER_CREATOR], source="profile",
-                                     priority=q.get("priority") or 0)  # on-demand stays on top
+                    picked = fresh[:self.per_run(w)]
+                    n = self.enqueue(picked, source="profile", priority=q.get("priority") or 0)  # on-demand stays on top
+                    self.mark_found(picked, w)
                 self.db.update("watchlist", {"kind": "creator", "value": handle}, {"last_scouted_at": now()})
                 self.done(q)
                 self.stats["profiles"] += 1
@@ -274,30 +297,42 @@ class Scout:
             time.sleep(random.uniform(1, 3))
 
     def process_hashtags(self):
-        claimed = self.db.rpc("claim_queue", p_kind="hashtag", p_limit=50) or []
+        self._process_listing("hashtag", "hashtag", tiktok.list_hashtag, "#", "hashtags")
+
+    def process_searches(self):
+        self._process_listing("search", "keyword", tiktok.list_search, "search: ", "searches")
+
+    def _process_listing(self, queue_kind, watch_kind, fetch, label, stat):
+        """Hashtag pages and keyword searches: list the top posts, queue the most viewed ones Scout doesn't have."""
+        claimed = self.db.rpc("claim_queue", p_kind=queue_kind, p_limit=50) or []
         if not claimed:
             return
-        watch = {w["value"]: w for w in self.db.select("watchlist", select="value,max_per_run,format", kind="eq.hashtag")}
+        watch = self.watch(watch_kind)
         for q in claimed:
-            tag = q["url"].rstrip("/").rsplit("/", 1)[-1]
+            if queue_kind == "search":
+                from urllib.parse import parse_qs, urlparse
+                value = (parse_qs(urlparse(q["url"]).query).get("q") or [""])[0]
+            else:
+                value = q["url"].rstrip("/").rsplit("/", 1)[-1]
             try:
-                rows = [tiktok.parse_item(it)[0] for it in tiktok.list_hashtag(tag, config.HASHTAG_LIMIT)]
+                rows = [tiktok.parse_item(it)[0] for it in fetch(value, config.HASHTAG_LIMIT)]
                 self.save_listing(rows)
                 have = self.collected_ids([r["id"] for r in rows])
-                w = watch.get(tag) or {}
+                w = watch.get(value) or {}
                 top = sorted((r for r in rows if r["id"] not in have and r.get("views")
                               and (w.get("format") != "slideshow" or r.get("is_photo"))), key=lambda r: -r["views"])
-                n = self.enqueue([r["url"] for r in top[:w.get("max_per_run") or config.PER_CREATOR]], source=f"hashtag:{tag}",
-                                 priority=q.get("priority") or 0)
-                self.db.update("watchlist", {"kind": "hashtag", "value": tag}, {"last_scouted_at": now()})
+                picked = [r["url"] for r in top[:self.per_run(w)]]
+                n = self.enqueue(picked, source=f"{watch_kind}:{value}", priority=q.get("priority") or 0)
+                self.mark_found(picked, w)
+                self.db.update("watchlist", {"kind": watch_kind, "value": value}, {"last_scouted_at": now()})
                 self.done(q)
-                self.stats["hashtags"] += 1
+                self.stats[stat] += 1
                 self.stats["listed"] += len(rows)
-                log(f"#{tag}: {len(rows)} listed ({sum(1 for r in rows if r.get('is_photo'))} slideshows), {n} queued")
+                log(f"{label}{value}: {len(rows)} listed ({sum(1 for r in rows if r.get('is_photo'))} slideshows), {n} queued")
             except Exception as e:  # noqa: BLE001
                 self.stats["source_errors"] += 1
                 self.fail(q, e)
-                log(f"#{tag}: failed {str(e)[:160]}")
+                log(f"{label}{value}: failed {str(e)[:160]}")
 
     def process_videos(self):
         if not self.usage_ok():
@@ -363,11 +398,16 @@ class Scout:
                 self.enqueue(urls, source="manual", priority=10)
             elif watchlist:
                 self.maybe_import_seed()
+                try:
+                    self.db.rpc("refresh_watchlist_weights")  # Kevin's 👍/👎 since the last run reweight each seed
+                except Exception as e:  # noqa: BLE001
+                    log(f"   watchlist weights not refreshed: {str(e)[:120]}")
                 log(f"watchlist: {self.db.rpc('enqueue_watchlist') or 0} profiles/hashtags queued")
             self.queue_my_profile(always=postmortem)
             self.process_profiles()
             if not postmortem:
                 self.process_hashtags()
+                self.process_searches()
             if watchlist and not urls:
                 self.queue_outliers()
             within_limits = self.process_videos()

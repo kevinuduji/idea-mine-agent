@@ -74,7 +74,7 @@ Breaking the q-value formula or the m / (m + 4) weight makes 2 tests fail each.
 
 | Piece | Source | Reused / changed / built |
 |---|---|---|
-| Transcript core (`scout/transcribe.py`) | Kevin's earlier `transcriber/scriptbreak.py` | Reused the media format, Whisper settings, junk filter and breakdown; dropped its Flask UI and SQLite |
+| Transcript core (`scout/transcribe.py`) | Kevin's earlier `transcriber/scriptbreak.py` (now in this repo under `transcriber/`) | Reused the media format, Whisper settings, junk filter and breakdown; dropped its Flask UI and SQLite |
 | TikTok access | [yt-dlp](https://github.com/yt-dlp/yt-dlp), [curl_cffi](https://github.com/lexiforest/curl_cffi), [Playwright](https://playwright.dev) for hashtag pages | Used as libraries |
 | Transcripts | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Used as a library |
 | Statistics | [NumPy](https://numpy.org), [SciPy](https://scipy.org) (`rankdata`) | Used as libraries; the within-creator effect, permutation test, q-values and status rules are built here |
