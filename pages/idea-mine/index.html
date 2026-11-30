@@ -1253,13 +1253,53 @@ async function boot(){
         const o={};snap.docs.forEach(d=>{o[d.id]=d.data()});
         Object.keys(timers).forEach(k=>{const [cc,id]=k.split('/');if(cc===c&&S[c][id])o[id]=S[c][id]});
         S[c]=o; render();
+        if(c==='videos'&&!first++)engineSync();
       },e=>{toast('Live sync stopped. Reload the page to reconnect.')});
     });
   }else{
     mode='local';
     try{const raw=localStorage.getItem('im-data');if(raw){const o=JSON.parse(raw);COLS.forEach(c=>S[c]=o[c]||{})}}catch(e){}
+    engineSync();
   }
   render();
+}
+
+/* ---------- Engine feed ----------
+   TikToks Kevin Favorites or Likes reach the Idea Mine Engine through its Chrome extension. Each time this page
+   opens, collected ones the Engine still shows are added here as videos (engineId = TikTok id), and ones removed
+   in the Engine (by Kevin or its relevance check) are taken out. Deleting such a video here removes it from the
+   Engine too (app key, kept in this browser), and a local list stops it coming back either way. */
+const ENGINE={data:'https://vqcumbutmfeyealildby.supabase.co/functions/v1/engine-data',
+  act:'https://vqcumbutmfeyealildby.supabase.co/functions/v1/app-actions',key:'ime.appLogPostKey',gone:'im-engine-removed'};
+const engineGone=()=>{try{return new Set(JSON.parse(localStorage.getItem(ENGINE.gone)||'[]'))}catch(e){return new Set()}};
+function engineHide(eid){
+  const g=engineGone();g.add(eid);try{localStorage.setItem(ENGINE.gone,JSON.stringify([...g]))}catch(e){}
+  let k='';try{k=localStorage.getItem(ENGINE.key)||''}catch(e){}
+  if(!k){k=(window.prompt('To remove it from the Engine too, paste your app key (Supabase Vault: app_log_post_key). Leave empty to remove it here only.')||'').trim();if(k)try{localStorage.setItem(ENGINE.key,k)}catch(e){}}
+  if(!k)return;
+  fetch(ENGINE.act,{method:'POST',headers:{'content-type':'application/json','x-app-key':k},body:JSON.stringify({action:'hide',video:eid,hidden:true})})
+   .then(r=>{if(r.status===401){try{localStorage.removeItem(ENGINE.key)}catch(e){}toast('App key not accepted; removed here only.')}else if(r.ok)toast('Removed from Idea Mine and the Engine')})
+   .catch(()=>toast('Could not reach the Engine; removed here only.'));
+}
+async function engineSync(){
+  let rows;
+  try{const r=await fetch(ENGINE.data,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({dataset:'saves'})});
+    if(!r.ok)return;rows=(await r.json()).rows||[]}catch(e){return}
+  const gone=engineGone(),mine={};vids().forEach(v=>{if(v.engineId)mine[v.engineId]=v.id});
+  let added=0,removed=0;
+  for(const r of rows){
+    const have=mine[r.id];
+    if(r.hidden){if(have){delete S.videos[have];clearTimeout(timers['videos/'+have]);flush('videos',have);removed++}continue}
+    if(have||!r.collected||gone.has(r.id))continue;
+    if(vids().some(v=>String(vlink(v)).includes(r.id)))continue; // already added by hand
+    const id=uid('v');
+    put('videos',id,{label:nextLabel('outlier'),kind:'outlier',section:'',creator:'',uploader:r.creator||'',
+      url:r.url,tiktokUrl:r.url,caption:r.caption||'',views:r.views!=null?String(r.views):'',transcript:r.transcript||'',
+      slideshow:!!r.is_photo,added:today(),addedAt:new Date().toISOString(),legos:{},engineId:r.id,
+      from:(r.lists||'').split(',').filter(Boolean)},true);
+    mine[r.id]=id;added++;
+  }
+  if(added||removed){render();toast((added?added+' new from your TikTok Favorites/Likes':'')+(added&&removed?' · ':'')+(removed?removed+' removed in the Engine':''))}
 }
 
 /* ---------- derived ---------- */
@@ -3232,7 +3272,7 @@ document.addEventListener('click',e=>{
    favuse(){const k=el.dataset.k,v=S.videos[id];if(!ui.draft||!S.drafts[ui.draft]){newDraft()}const it={text:v.legos[k],src:(v.label||'')+' '+(creatorName(v.creator)||'')};fillSlot(k,it);ui.tab='build';try{sessionStorage.setItem('im-tab3','build')}catch(e){}render();window.scrollTo(0,0)},
    favdraft(){const did=uid('d');const slots={};LEGOS.forEach(([k])=>{const v=vids().filter(x=>isFav(x,k)&&String(x.legos?.[k]||'').trim()).sort((a,b)=>(num(b.likes)||0)-(num(a.likes)||0))[0];if(v)slots[k]={text:v.legos[k],src:(v.label||'')+' '+(creatorName(v.creator)||''),hold:true}});
      put('drafts',did,{title:'From my bookmarks',status:'idea',created:Date.now(),slots,script:{}},true);ui.draft=did;ui.bview='edit';ui.tab='build';ui.target=null;try{sessionStorage.setItem('im-tab3','build');localStorage.setItem('im-draft',did)}catch(e){}render();window.scrollTo(0,0)},
-   delv(){if(el.dataset.sure){remove('videos',id);ui.open=null;render()}else{el.dataset.sure=1;el.textContent='Click again to delete'}},
+   delv(){if(el.dataset.sure){const eid=S.videos[id]&&S.videos[id].engineId;if(eid)engineHide(eid);remove('videos',id);ui.open=null;render()}else{el.dataset.sure=1;el.textContent='Click again to delete'}},
    delc(){if(el.dataset.sure){remove('creators',id);ui.open=null;render()}else{el.dataset.sure=1;el.textContent='Click again to delete'}},
    delp(){if(el.dataset.sure){remove('patterns',id);ui.open=null;render()}else{el.dataset.sure=1;el.textContent='Click again to delete'}},
    deld(){if(el.dataset.sure){remove('drafts',ui.draft);ui.draft=null;ui.bview='cards';render()}else{el.dataset.sure=1;el.textContent='Click again to delete'}},
