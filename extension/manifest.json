@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Idea Mine: TikTok Favorites Sync",
+  "version": "1.0.0",
+  "description": "Sends the TikToks you Favorite or Like to your Idea Mine Engine. Runs in your logged-in browser; your TikTok login never leaves it.",
+  "permissions": ["storage", "tabs"],
+  "host_permissions": ["https://www.tiktok.com/*", "https://vqcumbutmfeyealildby.supabase.co/*"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Idea Mine sync" },
+  "content_scripts": [
+    { "matches": ["https://www.tiktok.com/*"], "js": ["hook.js"], "run_at": "document_start", "world": "MAIN" },
+    { "matches": ["https://www.tiktok.com/*"], "js": ["relay.js"], "run_at": "document_start" }
+  ]
+}

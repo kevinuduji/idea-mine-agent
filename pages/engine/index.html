@@ -32,6 +32,9 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 .ime-tile-sub { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); margin-top: var(--cds-gap-xs); }
 .ime-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: var(--cds-gap-md); min-height: 140px; }
 .ime-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); display: grid; gap: var(--cds-gap-xs); align-content: start; }
+.ime-sv-filters { display: flex; gap: var(--cds-gap-sm); align-items: center; margin-bottom: var(--cds-gap-md); }
+.ime-sv-thumb { width: 100%; aspect-ratio: 9 / 16; max-height: 220px; object-fit: cover; border-radius: var(--cds-radius); background: var(--color-border-line); }
+.ime-card.is-hidden { opacity: 0.6; }
 .ime-card-top { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); align-items: baseline; }
 .ime-card a, .ime-table a, .ime-list a, .ime-dumb a { color: var(--color-fg); text-decoration: none; overflow-wrap: anywhere; }
 .ime-card a { font-weight: var(--cds-font-weight-medium); }
@@ -205,7 +208,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     <h1 id="title">Idea Mine Engine</h1>
     <p class="ime-links"><button type="button" class="ime-link-out" id="lp-open" aria-expanded="false" aria-controls="lp-panel">＋ Log a new post</button><a class="ime-link-out" href="https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8" target="_blank" rel="noopener">Open Metronome Idea Mine ↗</a></p>
     </div>
-    <nav class="ime-tabs" role="tablist" aria-label="Sections"><button type="button" class="ime-tab" role="tab" id="tabbtn-posts" aria-controls="tab-posts" data-tab="posts">My posts</button><button type="button" class="ime-tab" role="tab" id="tabbtn-overview" aria-controls="tab-overview" data-tab="overview">Overview</button><button type="button" class="ime-tab" role="tab" id="tabbtn-library" aria-controls="tab-library" data-tab="library">Library</button><button type="button" class="ime-tab" role="tab" id="tabbtn-flags" aria-controls="tab-flags" data-tab="flags">Flags</button><button type="button" class="ime-tab" role="tab" id="tabbtn-claims" aria-controls="tab-claims" data-tab="claims">Claims</button></nav>
+    <nav class="ime-tabs" role="tablist" aria-label="Sections"><button type="button" class="ime-tab" role="tab" id="tabbtn-posts" aria-controls="tab-posts" data-tab="posts">My posts</button><button type="button" class="ime-tab" role="tab" id="tabbtn-overview" aria-controls="tab-overview" data-tab="overview">Overview</button><button type="button" class="ime-tab" role="tab" id="tabbtn-library" aria-controls="tab-library" data-tab="library">Library</button><button type="button" class="ime-tab" role="tab" id="tabbtn-saves" aria-controls="tab-saves" data-tab="saves">Favorites</button><button type="button" class="ime-tab" role="tab" id="tabbtn-flags" aria-controls="tab-flags" data-tab="flags">Flags</button><button type="button" class="ime-tab" role="tab" id="tabbtn-claims" aria-controls="tab-claims" data-tab="claims">Claims</button></nav>
     <form class="ime-lp" id="lp-panel" hidden>
       <label>Link to your TikTok<input id="lp-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@you/video/…" required></label>
       <label>Note (optional)<input id="lp-note" type="text" maxlength="500" placeholder="What you're testing, e.g. Version A2 slideshow"></label>
@@ -254,6 +257,17 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     <h2>Top videos, last 60 days</h2>
     <p class="ime-note">Outlier score is a post's views divided by its creator's usual (median) views, so 5x means five times their normal. Posts under 3 days old are still gaining views. Press Review on a card to open that video in the Library tab.</p>
     <div class="ime-cards" id="outlier-cards" data-draw="outlier_cards" data-source="outliers"></div>
+  </section>
+  </div>
+
+  <div class="ime-panel" id="tab-saves" role="tabpanel" aria-labelledby="tabbtn-saves" tabindex="-1" hidden>
+  <section class="ime-section" id="saves">
+    <h2>From your Favorites and Likes</h2>
+    <p class="ime-note">TikToks you Favorite or Like arrive here through the Idea Mine Chrome extension and get collected automatically. A lenient check hides only obvious misses. Remove anything unrelated, or Restore something the check hid; it changes the Engine and Idea Mine together.</p>
+    <div class="ime-sv-filters"><select class="dash-select" id="sv-show" aria-label="Show">
+      <option value="shown">Showing in the Engine</option><option value="hidden">Hidden</option><option value="all">All</option>
+    </select><span class="ime-lp-msg" id="sv-msg" role="status" aria-live="polite"></span></div>
+    <div class="ime-cards" id="save-cards" data-draw="save_cards" data-source="saves"></div>
   </section>
   </div>
 
@@ -864,6 +878,78 @@ dash.draw('postmortem_empty', () => {
   const empty = d.status === 'ok' && d.data.length === 0;
   for (const p of document.querySelectorAll('#postmortem-empty')) p.hidden = !empty;
 });
+</script>
+<script>
+// Favorites: saved TikToks with Remove / Restore. Hiding goes through the app-actions Edge Function with the same
+// app key as Log a new post (kept in this browser only), and applies to the Engine and Idea Mine together.
+(() => {
+  const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/app-actions';
+  const KEY = 'ime.appLogPostKey';
+  const override = new Map();   // id -> hidden, so a click shows right away before the next refresh
+  const say = (t, bad) => { const m = document.getElementById('sv-msg'); if (m) { m.textContent = t; m.dataset.tone = bad ? 'bad' : 'ok'; } };
+  const appKey = () => {
+    let k = ''; try { k = localStorage.getItem(KEY) || ''; } catch (e) {}
+    if (!k) {
+      k = (window.prompt('App key (Supabase Vault: app_log_post_key), saved in this browser only') || '').trim();
+      if (k) try { localStorage.setItem(KEY, k); } catch (e) {}
+    }
+    return k;
+  };
+  async function setHidden(id, hidden) {
+    const k = appKey();
+    if (!k) return say('An app key is needed to change this.', true);
+    say(hidden ? 'Removing…' : 'Restoring…');
+    try {
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': k },
+        body: JSON.stringify({ action: 'hide', video: id, hidden }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.status === 401) { try { localStorage.removeItem(KEY); } catch (e) {} return say('That app key was not accepted.', true); }
+      if (!r.ok) return say(j.error || ('Something went wrong (' + r.status + ').'), true);
+      override.set(id, hidden);
+      say(hidden ? 'Removed from the Engine and Idea Mine.' : 'Restored in the Engine and Idea Mine.');
+      dash.draw('save_cards');
+    } catch (e) { say('Could not reach the server.', true); }
+  }
+  const sel = document.getElementById('sv-show');
+  if (sel) sel.addEventListener('change', () => dash.draw('save_cards'));
+
+  dash.draw('save_cards', (host) => {
+    const d = dash.data('saves');
+    host.replaceChildren();
+    const N = window.ime;
+    if (N.bad(d.status)) return N.failed(host);
+    if (d.status !== 'ok') return;
+    const want = (sel && sel.value) || 'shown';
+    const rows = d.data.map((r) => ({ ...r, hidden: override.has(r.id) ? override.get(r.id) : r.hidden }))
+      .filter((r) => want === 'all' || (want === 'hidden') === !!r.hidden);
+    if (!rows.length) {
+      return host.append(N.el('p', 'ime-empty', d.data.length ? 'Nothing here.'
+        : 'No saved TikToks yet. Install the Idea Mine Chrome extension (extension/ in the repo) and press Sync now.'));
+    }
+    for (const r of rows) {
+      const card = N.el('article', 'ime-card' + (r.hidden ? ' is-hidden' : ''));
+      if (r.thumb) { const img = N.el('img', 'ime-sv-thumb'); img.src = r.thumb; img.alt = ''; img.loading = 'lazy'; card.append(img); }
+      const top = N.el('div', 'ime-card-top');
+      top.append(N.link(r.url, '@' + (r.creator || '?')),
+                 N.el('span', 'ime-meta', (r.lists || '').split(',').filter(Boolean)
+                   .map((l) => (l === 'favorite' ? 'Favorite' : 'Liked')).join(' + ')));
+      const status = r.hidden
+        ? N.pill(String(r.hidden_reason || '').startsWith('filter:') ? 'Hidden by the check' : 'Removed by you', 'bad')
+        : r.collected ? N.pill('Collected', 'good') : N.pill('Waiting to collect', 'warn');
+      const meta = N.el('div', 'ime-meta');
+      meta.append(status);
+      if (r.collected && r.views != null) meta.append(document.createTextNode(' · ' + N.int(r.views) + ' views' +
+        (r.outlier_score != null ? ' · ' + r.outlier_score.toFixed(1) + 'x' : '')));
+      card.append(top, N.el('div', 'ime-hook', r.hook || r.caption || ''), meta);
+      if (r.hidden && r.hidden_reason) card.append(N.el('div', 'ime-meta', r.hidden_reason.replace(/^filter:\s*/, 'Check: ')));
+      const btn = N.el('button', 'ime-btn', r.hidden ? 'Restore' : 'Remove');
+      btn.type = 'button';
+      btn.addEventListener('click', () => { btn.disabled = true; setHidden(r.id, !r.hidden).finally(() => { btn.disabled = false; }); });
+      card.append(btn);
+      host.append(card);
+    }
+  });
+})();
 </script>
 <script>
 // Log a new post: calls the log-post Edge Function directly (no Claude). Post Mortem then checks the post

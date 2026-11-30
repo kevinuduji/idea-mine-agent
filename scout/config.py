@@ -38,3 +38,10 @@ THUMB_QUALITY = 70
 # Free tier: 500 MB database, 1 GB storage. Stop collecting a little before either.
 DB_SOFT_LIMIT = _int("DB_SOFT_LIMIT_MB", 450) * 1024 * 1024
 STORAGE_SOFT_LIMIT = _int("STORAGE_SOFT_LIMIT_MB", 900) * 1024 * 1024
+
+# Who the saved-video relevance check (scout/relevance.py) screens for. Lenient: only obvious misses get hidden.
+NICHE = os.environ.get("NICHE", (
+    "Kevin Uduji, a UT Austin CS student and solo founder of Metronome, an iOS productivity app. His TikToks "
+    "(@kevin.metronome) cover productivity, time management, studying, self-improvement, routines and building "
+    "an app as a student. He also studies short-form craft from any niche: hooks, formats, editing, storytelling "
+    "and packaging."))

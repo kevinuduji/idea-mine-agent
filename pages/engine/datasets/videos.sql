@@ -3,6 +3,6 @@ select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hoo
        to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as posted_at,
        v.is_mine, v.is_photo
   from public.videos v
- where v.collected_at is not null
+ where v.collected_at is not null and v.hidden_at is null
  order by v.posted_at desc nulls last, v.id
  limit 1000
