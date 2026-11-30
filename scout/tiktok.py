@@ -104,9 +104,14 @@ def _page(url):
     raise TikTokError(f"{url}: {last}")
 
 
+def page_url(url):
+    """TikTok's /photo/ page carries no video-detail data, but the same id's /video/ page does."""
+    return re.sub(r"/photo/(\d{8,})", r"/video/\1", url or "")
+
+
 def fetch_video(url):
     """Return (itemStruct, final_url) for a video or photo post URL (short links resolve too)."""
-    final_url, scope = _page(url)
+    final_url, scope = _page(page_url(url))
     vd = scope.get("webapp.video-detail") or {}
     item = (vd.get("itemInfo") or {}).get("itemStruct")
     if not item:
