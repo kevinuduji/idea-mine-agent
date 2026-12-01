@@ -1,0 +1,12 @@
+{
+  "run_at": "2026-12-01T19:50Z",
+  "source": "evidence/queries.sql Q9 against Supabase project vqcumbutmfeyealildby (output copied verbatim)",
+  "Q9_outlier_score_vs_views": {
+    "n_videos": 774,
+    "n_creators": 62,
+    "outliers_total": 279,
+    "outliers_under_100k_views": 131,
+    "biggest_flop": {"views": 359200, "score": 0.96, "median": 373550},
+    "smallest_5x_outlier": {"views": 4747, "score": 5.67, "median": 837}
+  }
+}

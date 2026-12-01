@@ -44,3 +44,16 @@ select fs.analysis_id, a.n_videos, a.method_version, f.name, fs.verdict, round(f
   join public.analyses a on a.id = fs.analysis_id
  where f.name in ('promised_payoff', 'teaches_repeatable_method') and fs.analysis_id in (1, 17)
  order by f.name, 1;
+
+-- Q9. Decision 1 (outlier score vs raw views), run 2026-12-01: tracked creators' videos only (Kevin's own left out).
+--     outlier_score = views / the creator's median views; outlier >= 2, flop < 1.
+with v as (select * from public.videos
+            where not coalesce(is_mine, false) and views is not null and outlier_score is not null)
+select (select count(*) from v) as n_videos,
+       (select count(distinct creator) from v) as n_creators,
+       (select count(*) from v where outlier_score >= 2) as outliers_total,
+       (select count(*) from v where outlier_score >= 2 and views < 100000) as outliers_under_100k_views,
+       (select json_build_object('views', views, 'score', round(outlier_score::numeric, 2), 'median', creator_median_views)
+          from v where outlier_score < 1 order by views desc limit 1) as biggest_flop,
+       (select json_build_object('views', views, 'score', round(outlier_score::numeric, 2), 'median', creator_median_views)
+          from v where outlier_score >= 5 order by views asc limit 1) as smallest_5x_outlier;
