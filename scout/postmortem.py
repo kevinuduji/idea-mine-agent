@@ -27,6 +27,7 @@ METRICS = ("views", "likes", "comments", "shares", "saves")
 HOURS = {"24h": 24, "72h": 72}
 MAX_ATTEMPTS = 24        # about a day of hourly runs before a check gives up
 SNAPSHOT_EARLY = timedelta(minutes=30)   # a listing snapshot this close before the due time still counts
+LATE = timedelta(hours=2)                 # past this, a check prefers the snapshot nearest its due time
 FRESH = timedelta(hours=2)                # Kevin's follower count is only current, so use it for fresh snapshots
 REPORT_CLAIMS = 12
 
@@ -108,6 +109,15 @@ def take_checks(db, log=print):
         if not p:
             continue
         key = {"post_id": c["post_id"], "checkpoint": c["checkpoint"]}
+        # A check that's hours late reads better from the snapshot taken nearest its due time than from today.
+        if c.get("due_at") and datetime.now(timezone.utc) - ts(c["due_at"]) > LATE:
+            snap = from_snapshot(db, p, c)
+            if snap and datetime.now(timezone.utc) - ts(snap["taken_at"]) > LATE:
+                db.update("post_checks", key, {**snap, "attempts": (c.get("attempts") or 0) + 1, "last_error": None})
+                taken.append(dict(key, video_id=p["video_id"]))
+                log(f"post mortem: late {c['checkpoint']} check on {p['video_id']} from the snapshot nearest its due "
+                    f"time ({snap['taken_at']}): {snap.get('views')} views")
+                continue
         try:
             item, _ = tiktok.fetch_video(p["url"])
             row = tiktok.parse_item(item)[0]
