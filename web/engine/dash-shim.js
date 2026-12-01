@@ -3,7 +3,7 @@
 // each dataset from the public engine-data Edge Function instead of Claude's Supabase connector.
 (() => {
   const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/engine-data';
-  const BASE = ['pulse', 'outliers', 'videos', 'flags', 'claims', 'reading', 'my_videos', 'my_posts'];
+  const BASE = ['pulse', 'outliers', 'videos', 'flags', 'claims', 'reading', 'my_videos', 'my_posts', 'saves'];
   const BY_VIDEO = ['video', 'video_flags'];
 
   const store = {};

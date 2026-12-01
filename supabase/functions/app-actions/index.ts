@@ -5,6 +5,8 @@
 //        The Idea Mine Chrome extension: Favorites and Liked videos read in Kevin's logged-in browser.
 //   POST {"action": "hide", "video": "<id or link>", "hidden": true | false}
 //        The Remove / Restore buttons in the Engine and Idea Mine.
+//   POST {"action": "star", "video": "<id or link>", "starred": true | false}
+//        The Star button in the Engine's video viewer.
 // Deployed with verify_jwt = false, because the key above is the auth. Answers CORS so pages and the extension can call it.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import postgres from 'npm:postgres@3.4.5'
@@ -61,7 +63,11 @@ Deno.serve(async (req) => {
       const [row] = await sql`select private.app_hide_video(${String(body.video ?? '')}::text, ${body.hidden !== false}::boolean) as r`
       return reply(row?.r ?? {})
     }
-    return reply({ error: 'action must be import_saves or hide' }, 400)
+    if (body?.action === 'star') {
+      const [row] = await sql`select private.app_star_video(${String(body.video ?? '')}::text, ${body.starred !== false}::boolean) as r`
+      return reply(row?.r ?? {})
+    }
+    return reply({ error: 'action must be import_saves, hide or star' }, 400)
   } catch (err) {
     // deno-lint-ignore no-explicit-any
     return reply({ error: (err as any)?.message ?? String(err) }, 400)

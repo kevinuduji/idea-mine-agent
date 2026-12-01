@@ -110,6 +110,8 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 .ime-rv-none { padding: var(--cds-pad-lg); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
 .ime-rv-view { container: rvview / inline-size; min-width: 0; background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
 .ime-rv-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cds-gap-sm); padding: var(--cds-pad-sm) var(--cds-pad-md); border-bottom: 1px solid var(--color-border-line); background: var(--color-panel); border-radius: var(--cds-radius) var(--cds-radius) 0 0; position: sticky; top: 0; z-index: 2; }
+.ime-rv-star[aria-pressed="true"] { color: #b7791f; border-color: #b7791f; }
+.ime-rv-starred { color: #b7791f; margin-right: 4px; }
 .ime-rv-step { display: flex; align-items: center; gap: var(--cds-gap-sm); margin-left: auto; }
 .ime-rv-step .ime-btn { min-width: 36px; }
 .ime-rv-pos { min-width: 4.5em; text-align: center; white-space: nowrap; }
@@ -176,6 +178,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
   .ime-rv-list { grid-template-rows: auto auto minmax(0, 1fr); height: 100%; }
   .ime-rv-items { max-height: none; height: 100%; }
   .ime-rv-view { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+  .ime-rv-view .ime-rv-bar { top: 0; } /* the viewer scrolls on its own here, so its bar sticks to its own top */
   .ime-rv-transcript { max-height: 360px; }
   .ime-rv-back { display: none; }
 }
@@ -289,6 +292,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
             </select>
             <select class="dash-select" id="vid-sort" aria-label="Sort videos">
               <option value="score">Highest score</option>
+              <option value="star">Starred first</option>
               <option value="new">Newest first</option>
               <option value="views">Most views</option>
             </select>
@@ -299,6 +303,8 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
         <article class="ime-rv-view" id="vid-viewer" aria-label="Video being reviewed">
           <div class="ime-rv-bar">
             <button type="button" class="ime-btn ime-rv-back" id="vid-back">← All videos</button>
+            <button type="button" class="ime-btn ime-rv-star" id="vid-star" aria-pressed="false" data-draw="vid_star" data-source="videos">☆ Star</button>
+            <span class="ime-lp-msg" id="vid-star-msg" role="status" aria-live="polite"></span>
             <div class="ime-rv-step">
               <button type="button" class="ime-btn" data-vid-step="-1" aria-label="Previous video">←<span class="ime-rv-lbl"> Prev</span></button>
               <span class="ime-meta ime-rv-pos"><span data-draw="vid_pos_i">—</span> of <span data-draw="vid_pos_n">—</span></span>
