@@ -35,6 +35,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 .ime-sv-filters { display: flex; gap: var(--cds-gap-sm); align-items: center; margin-bottom: var(--cds-gap-md); }
 .ime-sv-thumb { width: 100%; aspect-ratio: 9 / 16; max-height: 220px; object-fit: cover; border-radius: var(--cds-radius); background: var(--color-border-line); }
 .ime-card.is-hidden { opacity: 0.6; }
+.ime-present .ime-private { display: none !important; }
 .ime-card-top { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); align-items: baseline; }
 .ime-card a, .ime-table a, .ime-list a, .ime-dumb a { color: var(--color-fg); text-decoration: none; overflow-wrap: anywhere; }
 .ime-card a { font-weight: var(--cds-font-weight-medium); }
@@ -202,13 +203,13 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 @media print { .ime-bar { position: static; } .ime-tabs { display: none; } .ime-panel[hidden] { display: grid; } }
 </style>
 
-<div class="ime">
+<div class="ime ime-present">
   <header id="header" class="ime-bar">
     <div class="ime-bar-top">
     <h1 id="title">Idea Mine Engine</h1>
     <p class="ime-links"><button type="button" class="ime-link-out" id="lp-open" aria-expanded="false" aria-controls="lp-panel">＋ Log a new post</button><a class="ime-link-out" href="https://claude.ai/artifact/VF3L9YwikxF5PBH7aRS9w8" target="_blank" rel="noopener">Open Metronome Idea Mine ↗</a></p>
     </div>
-    <nav class="ime-tabs" role="tablist" aria-label="Sections"><button type="button" class="ime-tab" role="tab" id="tabbtn-posts" aria-controls="tab-posts" data-tab="posts">My posts</button><button type="button" class="ime-tab" role="tab" id="tabbtn-overview" aria-controls="tab-overview" data-tab="overview">Overview</button><button type="button" class="ime-tab" role="tab" id="tabbtn-library" aria-controls="tab-library" data-tab="library">Library</button><button type="button" class="ime-tab" role="tab" id="tabbtn-saves" aria-controls="tab-saves" data-tab="saves">Favorites</button><button type="button" class="ime-tab" role="tab" id="tabbtn-flags" aria-controls="tab-flags" data-tab="flags">Flags</button><button type="button" class="ime-tab" role="tab" id="tabbtn-claims" aria-controls="tab-claims" data-tab="claims">Claims</button></nav>
+    <nav class="ime-tabs" role="tablist" aria-label="Sections"><button type="button" class="ime-tab" role="tab" id="tabbtn-overview" aria-controls="tab-overview" data-tab="overview">Overview</button><button type="button" class="ime-tab" role="tab" id="tabbtn-posts" aria-controls="tab-posts" data-tab="posts">My posts</button><button type="button" class="ime-tab" role="tab" id="tabbtn-library" aria-controls="tab-library" data-tab="library">Library</button><button type="button" class="ime-tab" role="tab" id="tabbtn-saves" aria-controls="tab-saves" data-tab="saves">Favorites</button><button type="button" class="ime-tab" role="tab" id="tabbtn-flags" aria-controls="tab-flags" data-tab="flags">Flags</button><button type="button" class="ime-tab" role="tab" id="tabbtn-claims" aria-controls="tab-claims" data-tab="claims">Claims</button></nav>
     <form class="ime-lp" id="lp-panel" hidden>
       <label>Link to your TikTok<input id="lp-url" type="url" inputmode="url" placeholder="https://www.tiktok.com/@you/video/…" required></label>
       <label>Note (optional)<input id="lp-note" type="text" maxlength="500" placeholder="What you're testing, e.g. Version A2 slideshow"></label>
@@ -218,7 +219,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
     </form>
   </header>
 
-  <div class="ime-panel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview" tabindex="-1" hidden>
+  <div class="ime-panel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview" tabindex="-1">
     <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with transcripts from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
   <div class="ime-tiles" id="tiles">
     <div class="ime-tile" id="tile-videos">
@@ -241,12 +242,12 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
       <div class="ime-tile-value dash-skeleton" data-draw="t_supported" data-source="pulse" data-field="claims_supported">—</div>
       <div class="ime-tile-sub">of <span data-draw="t_claims" data-source="pulse" data-field="claims">—</span>; <span data-draw="t_moved" data-source="pulse" data-field="claims_moved_by_you">—</span> moved by your posts</div>
     </div>
-    <div class="ime-tile" id="tile-followers">
+    <div class="ime-tile ime-private" id="tile-followers">
       <div class="ime-tile-label">Your followers</div>
       <div class="ime-tile-value dash-skeleton" data-draw="t_followers" data-source="pulse" data-field="my_followers">—</div>
       <div class="ime-tile-sub">goal <span data-draw="t_goal">—</span>, which unlocks the bio link</div>
     </div>
-    <div class="ime-tile" id="tile-median">
+    <div class="ime-tile ime-private" id="tile-median">
       <div class="ime-tile-label">Your usual views</div>
       <div class="ime-tile-value dash-skeleton" data-draw="t_median" data-source="pulse" data-field="my_median_views">—</div>
       <div class="ime-tile-sub">median of your <span data-draw="t_mine" data-source="pulse" data-field="my_videos">—</span> posts</div>
@@ -421,8 +422,8 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
   </section>
   </div>
 
-  <div class="ime-panel" id="tab-posts" role="tabpanel" aria-labelledby="tabbtn-posts" tabindex="-1">
-  <div class="ime-tiles" id="my-tiles">
+  <div class="ime-panel" id="tab-posts" role="tabpanel" aria-labelledby="tabbtn-posts" tabindex="-1" hidden>
+  <div class="ime-tiles ime-private" id="my-tiles">
     <div class="ime-tile">
       <div class="ime-tile-label">Your followers</div>
       <div class="ime-tile-value dash-skeleton" data-draw="m_followers" data-source="pulse" data-field="my_followers">—</div>
@@ -436,12 +437,12 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
   </div>
   <section class="ime-section" id="your-posts">
     <h2>Your posts</h2>
-    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual of <span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span> views, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up. Log one with the "Log a new post" button at the top.</p>
+    <p class="ime-note">Each bar is one of your TikToks: its views divided by your usual views<span class="ime-private"> (<span data-draw="p_median" data-source="pulse" data-field="my_median_views">—</span>)</span>, so the line at 1x is a normal post. Posts under 3 days old are lighter. A logged post gets checks 24 and 72 hours after it goes up. Log one with the "Log a new post" button at the top.</p>
     <div class="ime-chart" id="post-chart" data-draw="post_chart" data-source="my_videos"></div>
     <h3 id="postmortem-head">Post Mortems</h3>
     <div class="ime-table-wrap">
       <table class="ime-table" id="postmortem-table" data-source="my_posts" data-row-key="video_id">
-        <thead><tr><th data-field="caption">Post</th><th data-field="posted_at">Posted</th><th data-field="views_start">Views when logged</th><th data-field="views_24h">At 24h</th><th data-field="views_72h">At 72h</th><th data-field="followers_gained_72h">Followers gained</th><th data-field="next_check_at">Next check</th><th data-field="latest_result">Result</th></tr></thead>
+        <thead><tr><th data-field="caption">Post</th><th data-field="posted_at">Posted</th><th data-field="views_start">Views when logged</th><th data-field="views_24h">At 24h</th><th data-field="views_72h">At 72h</th><th data-field="followers_gained_72h" class="ime-private">Followers gained</th><th data-field="next_check_at">Next check</th><th data-field="latest_result">Result</th></tr></thead>
         <tbody data-draw="postmortem_rows"></tbody>
       </table>
     </div>
@@ -583,7 +584,12 @@ window.ime = (() => {
       hide() { t.hidden = true; },
     };
   };
-  return { GOAL, loc, int, two, signed, tick, day, when, enc, el, mark, link, failed, bad, num, VERDICT, STATUS, pill, tip };
+  // Presentation mode (class ime-present on .ime): Kevin's follower count and usual views stay off screen.
+  // Remove ime-present from <div class="ime ime-present"> to show them again.
+  const presenting = () => !!document.querySelector('.ime.ime-present');
+  const privateText = (t) => !presenting() ? t : String(t)
+    .replace(/ of [\d,]+\)/g, ')').replace(/; [+-]?[\d,]+ followers( \([^)]*\))?/g, '');
+  return { GOAL, presenting, privateText, loc, int, two, signed, tick, day, when, enc, el, mark, link, failed, bad, num, VERDICT, STATUS, pill, tip };
 })();
 </script>
 
@@ -868,7 +874,8 @@ dash.draw('postmortem_rows', (tbody) => {
     const v = (x) => N.el('td', 'num', x == null ? '—' : N.int(x));
     const next = r.next_check_at ? `${r.next_check} · ${N.when(new Date(r.next_check_at))}` : (r.status === 'done' ? 'done' : '—');
     tr.append(post, N.el('td', null, r.posted_at ? N.day(new Date(r.posted_at)) : '—'), v(r.views_start), v(r.views_24h),
-              v(r.views_72h), v(r.followers_gained_72h), N.el('td', null, next), N.el('td', 'wide', r.latest_result || ''));
+              v(r.views_72h), v(r.followers_gained_72h), N.el('td', null, next), N.el('td', 'wide', N.privateText(r.latest_result || '')));
+    tr.children[5].classList.add('ime-private');
     tbody.append(tr);
   }
 });
@@ -1035,6 +1042,6 @@ dash.draw('postmortem_empty', () => {
     });
   });
   window.imeTabs = { show };
-  show('posts');
+  show('overview');
 })();
 </script>
