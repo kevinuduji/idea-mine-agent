@@ -27,7 +27,7 @@ Requires Python 3.12 (CI uses 3.12; 3.13 also works for the tests) and ffmpeg fo
 git clone https://github.com/kevinuduji/idea-mine-agent && cd idea-mine-agent
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
-python -m pytest                      # 54 tests, no network or credentials needed
+python -m pytest                      # 61 tests, no network or credentials needed
 ```
 
 Running the agents against the real database needs the configuration below; the tests and both websites don't.
