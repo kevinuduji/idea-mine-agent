@@ -17,7 +17,7 @@ export const QUERIES: Record<string, { sql: string; video: boolean }> = {
     "video": false
   },
   "outliers": {
-    "sql": "select v.id, v.url, v.creator, left(v.title, 160) as caption, v.views::bigint as views,\n       round(v.outlier_score, 1)::float8 as outlier_score, v.creator_median_views::bigint as creator_median,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       left(v.breakdown ->> 'hook', 160) as hook,\n       (select vf.value_text from public.video_flags vf join public.flags f on f.id = vf.flag_id\n         where vf.video_id = v.id and f.name = 'hook_type') as hook_type\n  from public.videos v\n where v.collected_at is not null and v.hidden_at is null and not v.is_mine and v.outlier_score >= 2\n   and v.posted_at >= now() - interval '60 days'\n order by v.outlier_score desc\n limit 24",
+    "sql": "select v.id, v.url, v.creator, left(v.title, 160) as caption, v.views::bigint as views,\n       round(v.outlier_score, 1)::float8 as outlier_score, v.creator_median_views::bigint as creator_median,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       left(v.breakdown ->> 'hook', 160) as hook,\n       (select vf.value_text from public.video_flags vf join public.flags f on f.id = vf.flag_id\n         where vf.video_id = v.id and f.name = 'hook_type') as hook_type,\n       private.thumb_data_url(v.thumb_path) as thumb\n  from public.videos v\n where v.collected_at is not null and v.hidden_at is null and not v.is_mine and v.outlier_score >= 2\n   and v.posted_at >= now() - interval '60 days'\n order by v.outlier_score desc\n limit 24",
     "video": false
   },
   "pulse": {

@@ -656,6 +656,7 @@ dash.draw('outlier_cards', (host) => {
   if (!d.data.length) return host.append(N.el('p', 'ime-empty', 'No outliers in the last 60 days yet.'));
   for (const r of d.data) {
     const card = N.el('article', 'ime-card');
+    if (r.thumb) { const img = N.el('img', 'ime-sv-thumb'); img.src = r.thumb; img.alt = ''; img.loading = 'lazy'; card.append(img); }
     const top = N.el('div', 'ime-card-top');
     top.append(N.link(r.url, '@' + r.creator),
                N.mark(N.el('span', 'ime-score', r.outlier_score == null ? '—' : r.outlier_score.toFixed(1) + 'x'),
