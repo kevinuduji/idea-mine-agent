@@ -25,7 +25,9 @@ from .supa import Supabase, SupabaseError
 
 METRICS = ("views", "likes", "comments", "shares", "saves")
 HOURS = {"24h": 24, "72h": 72}
-MAX_ATTEMPTS = 5
+MAX_ATTEMPTS = 24        # about a day of hourly runs before a check gives up
+SNAPSHOT_EARLY = timedelta(minutes=30)   # a listing snapshot this close before the due time still counts
+FRESH = timedelta(hours=2)                # Kevin's follower count is only current, so use it for fresh snapshots
 REPORT_CLAIMS = 12
 
 
@@ -121,9 +123,38 @@ def take_checks(db, log=print):
             log(f"post mortem: {c['checkpoint']} check on {row['id']}: {row.get('views')} views, "
                 f"{row.get('creator_followers')} followers" + (f" ({late:.0f}h late)" if late >= 2 else ""))
         except Exception as e:  # noqa: BLE001
+            snap = from_snapshot(db, p, c)
+            if snap:
+                db.update("post_checks", key, {**snap, "attempts": (c.get("attempts") or 0) + 1,
+                                               "last_error": f"detail page failed, used profile listing: {str(e)[:200]}"})
+                late = (ts(snap["taken_at"]) - ts(c["due_at"])).total_seconds() / 3600
+                taken.append(dict(key, video_id=p["video_id"]))
+                log(f"post mortem: {c['checkpoint']} check on {p['video_id']} from the profile listing "
+                    f"(detail page failed): {snap.get('views')} views" + (f" ({late:.0f}h late)" if late >= 2 else ""))
+                continue
             db.update("post_checks", key, {"attempts": (c.get("attempts") or 0) + 1, "last_error": str(e)[:300]})
             log(f"post mortem: {c['checkpoint']} check on {p['url']} failed ({str(e)[:150]})")
     return taken
+
+
+def from_snapshot(db, p, c):
+    """Fallback when TikTok's detail page won't serve the post (it happens with slideshows for logged-out
+    visitors): every run lists Kevin's profile first, which stores a video_metrics snapshot. Use the first snapshot
+    at or after the due time. Followers come from his profile only when the snapshot is fresh (there is no
+    follower history to look back on). Returns check values or None."""
+    if not p.get("video_id") or not c.get("due_at"):
+        return None
+    since = (ts(c["due_at"]) - SNAPSHOT_EARLY).isoformat()
+    rows = db.select("video_metrics", select="captured_at," + ",".join(METRICS), video_id=f"eq.{p['video_id']}",
+                     captured_at=f"gte.{since}", order="captured_at", limit=1)
+    if not rows:
+        return None
+    snap = rows[0]
+    followers = None
+    if datetime.now(timezone.utc) - ts(snap["captured_at"]) <= FRESH:
+        you = db.select("creators", select="followers", handle=f"in.({','.join(sorted(my_handles(db)))})")
+        followers = you[0].get("followers") if you else None
+    return {**{k: snap.get(k) for k in METRICS}, "followers": followers, "taken_at": snap["captured_at"]}
 
 
 # ---------- reports (after flags, in the Post Mortem workflow step) ----------
