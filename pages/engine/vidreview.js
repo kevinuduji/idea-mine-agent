@@ -36,6 +36,8 @@ dash.calc('videos_total', {
 });
 
 window.imeVid = (() => {
+  const stars = new Map(); // id -> starred, so a click shows before the next refresh
+  const starred = (r) => (stars.has(r.id) ? stars.get(r.id) : !!r.starred);
   const state = { creator: '', format: '', sort: 'score', q: '', pane: null, focusKey: null, follow: false, shown: null, started: false };
   const current = () => String(dash.params().video || '');
   // the list as the reader has it: their creator, search and sort
@@ -50,6 +52,7 @@ window.imeVid = (() => {
     const n = (v) => (v == null ? -Infinity : Number(v));
     const by = {
       score: (a, b) => n(b.outlier_score) - n(a.outlier_score),
+      star: (a, b) => (starred(b) - starred(a)) || n(b.outlier_score) - n(a.outlier_score),
       views: (a, b) => n(b.views) - n(a.views),
       new: (a, b) => String(b.posted_at || '').localeCompare(String(a.posted_at || '')),
     }[state.sort];
@@ -73,7 +76,7 @@ window.imeVid = (() => {
   const toTop = () => {
     for (const r of document.querySelectorAll('#vid-review')) r.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
   };
-  const rerun = () => { for (const name of ['vid_list', 'vid_shown', 'vid_pos_i', 'vid_pos_n']) dash.draw(name); };
+  const rerun = () => { for (const name of ['vid_list', 'vid_shown', 'vid_pos_i', 'vid_pos_n', 'vid_star']) dash.draw(name); };
   // where: 'stay' keeps the page put; 'top' brings the review area into view;
   // anything else does that only when list and viewer are stacked
   const open = (id, where) => {
@@ -112,7 +115,7 @@ window.imeVid = (() => {
     const id = current();
     return { d, r: d.status === 'ok' ? (d.data.find((x) => x.id === id) || null) : null };
   };
-  return { state, current, list, twoPane, showing, sync, rerun, open, back, step, row };
+  return { stars, starred, state, current, list, twoPane, showing, sync, rerun, open, back, step, row };
 })();
 
 // Controls: they only listen; the drawings below show what they pick.
@@ -142,6 +145,35 @@ window.imeVid = (() => {
     b.addEventListener('click', () => { const rows = V.list(); if (rows.length) V.open(rows[0].id, 'stay'); });
   }
   for (const b of document.querySelectorAll('#vid-back')) b.addEventListener('click', () => V.back());
+  // Star: saved in the Engine (videos.starred_at) through app-actions, with the same app key as Log a new post
+  const KEY = 'ime.appLogPostKey';
+  const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/app-actions';
+  for (const b of document.querySelectorAll('#vid-star')) b.addEventListener('click', async () => {
+    const id = V.current();
+    const row = (dash.data('videos').data || []).find((r) => r.id === id);
+    if (!id || !row) return;
+    const msg = document.getElementById('vid-star-msg');
+    const say = (t) => { if (msg) msg.textContent = t; };
+    let k = ''; try { k = localStorage.getItem(KEY) || ''; } catch (e) {}
+    if (!k) {
+      k = (window.prompt('App key (Supabase Vault: app_log_post_key), saved in this browser only') || '').trim();
+      if (!k) return;
+      try { localStorage.setItem(KEY, k); } catch (e) {}
+    }
+    const on = !V.starred(row);
+    V.stars.set(id, on); V.rerun(); dash.draw('vid_star'); say('');
+    try {
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': k },
+                                        body: JSON.stringify({ action: 'star', video: id, starred: on }) });
+      if (!r.ok) {
+        if (r.status === 401) try { localStorage.removeItem(KEY); } catch (e) {}
+        const j = await r.json().catch(() => ({}));
+        throw new Error(r.status === 401 ? 'App key not accepted' : (j.error || 'HTTP ' + r.status));
+      }
+    } catch (e) {
+      V.stars.set(id, !on); V.rerun(); dash.draw('vid_star'); say('Could not save the star: ' + e.message);
+    }
+  });
   for (const s of document.querySelectorAll('#videos')) {
     s.addEventListener('keydown', (ev) => {
       if (ev.altKey || ev.ctrlKey || ev.metaKey) return;
@@ -160,11 +192,21 @@ dash.onData(() => {
   for (const b of document.querySelectorAll('#vid-body')) b.hidden = !id;
   for (const e of document.querySelectorAll('#vid-empty')) e.hidden = !!id;
   V.sync();
+  dash.draw('vid_star');
   // side by side, the viewer opens on the top video of the list instead of sitting empty
   if (!id && !V.state.started && V.twoPane()) {
     const rows = V.list();
     if (rows.length) { V.state.started = true; setTimeout(() => { if (!V.current()) V.open(rows[0].id, 'stay'); }, 0); }
   }
+});
+
+dash.draw('vid_star', (b) => {
+  const V = window.imeVid, id = V.current();
+  const row = (dash.data('videos').data || []).find((r) => r.id === id);
+  const on = !!row && V.starred(row);
+  b.hidden = !row;
+  b.setAttribute('aria-pressed', String(on));
+  b.textContent = on ? '★ Starred' : '☆ Star';
 });
 
 // The list
@@ -205,7 +247,10 @@ dash.draw('vid_list', (ul) => {
                 document.createTextNode(' views · '),
                 N.mark(N.el('span', null, r.posted_at ? N.day(new Date(r.posted_at)) : '—'), 'videos', 'posted_at', 'id', r.id));
     if (r.is_photo) meta.append(document.createTextNode(' · slideshow'));
-    li.append(N.el('div', 'ime-rv-who', '@' + r.creator + (r.is_mine ? ' (you)' : '')),
+    const who = N.el('div', 'ime-rv-who');
+    if (V.starred(r)) who.append(N.el('span', 'ime-rv-starred', '★'));
+    who.append(document.createTextNode('@' + r.creator + (r.is_mine ? ' (you)' : '')));
+    li.append(who,
               N.el('div', 'ime-rv-cap', r.caption || r.hook || 'No caption'), x, meta);
     if (r.id === id) cur = li;
     ul.append(li);

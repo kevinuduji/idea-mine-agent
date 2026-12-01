@@ -1,8 +1,8 @@
 select
-  (select count(*) from public.videos where collected_at is not null and not is_mine)::int as videos_collected,
-  (select count(distinct creator) from public.videos where collected_at is not null and not is_mine)::int as creators,
-  (select count(*) from public.videos where collected_at is not null and not is_mine and outlier_score >= 2)::int as outliers,
-  (select count(*) from public.videos where collected_at >= now() - interval '7 days' and not is_mine)::int as collected_7d,
+  (select count(*) from public.videos where collected_at is not null and not is_mine and hidden_at is null and views >= 100000)::int as videos_collected,
+  (select count(distinct creator) from public.videos where collected_at is not null and not is_mine and hidden_at is null and views >= 100000)::int as creators,
+  (select count(*) from public.videos where collected_at is not null and not is_mine and hidden_at is null and views >= 100000 and outlier_score >= 2)::int as outliers,
+  (select count(*) from public.videos where collected_at >= now() - interval '7 days' and not is_mine and hidden_at is null and views >= 100000)::int as collected_7d,
   (select count(*) from public.flags where status <> 'retired')::int as flags_active,
   (select count(*) from public.flag_ranking where verdict = 'signal')::int as flag_signals,
   (select count(*) from public.flags where status = 'core')::int as flags_core,
