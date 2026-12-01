@@ -7,7 +7,7 @@
     "tool": "execute_sql",
     "args": {
       "project_id": "vqcumbutmfeyealildby",
-      "query": "select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hook', 160) as hook,\n       v.views::bigint as views, round(v.outlier_score, 1)::float8 as outlier_score,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       v.is_mine, v.is_photo\n  from public.videos v\n where v.collected_at is not null\n order by v.posted_at desc nulls last, v.id\n limit 1000"
+      "query": "select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hook', 160) as hook,\n       v.views::bigint as views, round(v.outlier_score, 1)::float8 as outlier_score,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       v.is_mine, v.is_photo\n  from public.videos v\n where v.collected_at is not null and v.hidden_at is null\n order by v.posted_at desc nulls last, v.id\n limit 1000"
     }
   },
   "langs": {

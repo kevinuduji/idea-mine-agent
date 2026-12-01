@@ -17,7 +17,7 @@ export const QUERIES: Record<string, { sql: string; video: boolean }> = {
     "video": false
   },
   "outliers": {
-    "sql": "select v.id, v.url, v.creator, left(v.title, 160) as caption, v.views::bigint as views,\n       round(v.outlier_score, 1)::float8 as outlier_score, v.creator_median_views::bigint as creator_median,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       left(v.breakdown ->> 'hook', 160) as hook,\n       (select vf.value_text from public.video_flags vf join public.flags f on f.id = vf.flag_id\n         where vf.video_id = v.id and f.name = 'hook_type') as hook_type\n  from public.videos v\n where v.collected_at is not null and not v.is_mine and v.outlier_score >= 2\n   and v.posted_at >= now() - interval '60 days'\n order by v.outlier_score desc\n limit 24",
+    "sql": "select v.id, v.url, v.creator, left(v.title, 160) as caption, v.views::bigint as views,\n       round(v.outlier_score, 1)::float8 as outlier_score, v.creator_median_views::bigint as creator_median,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       left(v.breakdown ->> 'hook', 160) as hook,\n       (select vf.value_text from public.video_flags vf join public.flags f on f.id = vf.flag_id\n         where vf.video_id = v.id and f.name = 'hook_type') as hook_type,\n       private.thumb_data_url(v.thumb_path) as thumb\n  from public.videos v\n where v.collected_at is not null and v.hidden_at is null and not v.is_mine and v.outlier_score >= 2\n   and v.posted_at >= now() - interval '60 days'\n order by v.outlier_score desc\n limit 24",
     "video": false
   },
   "pulse": {
@@ -26,6 +26,10 @@ export const QUERIES: Record<string, { sql: string; video: boolean }> = {
   },
   "reading": {
     "sql": "select i.id, case i.expert when 'hormozi' then 'Alex Hormozi' when 'ali_abdaal' then 'Ali Abdaal'\n                           when 'adrian_per' then 'Adrian Per' when 'kallaway' then 'Kallaway' else i.expert end as expert,\n       left(i.title, 120) as title, i.url, i.status, i.words::int as words, i.claims_found::int as claims_found,\n       to_char(i.processed_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as read_at\n  from public.scholar_items i\n where i.status in ('done', 'failed')\n order by i.processed_at desc\n limit 12",
+    "video": false
+  },
+  "saves": {
+    "sql": "select v.id, v.url, v.creator, left(v.title, 160) as caption, left(v.breakdown ->> 'hook', 160) as hook,\n       array_to_string(s.lists, ',') as lists, s.relevance, s.relevance_reason,\n       v.hidden_at is not null as hidden, v.hidden_reason,\n       v.collected_at is not null as collected, v.views::bigint as views, left(v.transcript, 4000) as transcript,\n       round(v.outlier_score, 1)::float8 as outlier_score, v.is_photo,\n       to_char(s.first_seen_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as saved_at,\n       private.thumb_data_url(v.thumb_path) as thumb\n  from public.my_saves s\n  join public.videos v on v.id = s.video_id\n order by s.first_seen_at desc, v.id\n limit 120",
     "video": false
   },
   "video": {
@@ -37,7 +41,7 @@ export const QUERIES: Record<string, { sql: string; video: boolean }> = {
     "video": true
   },
   "videos": {
-    "sql": "select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hook', 160) as hook,\n       v.views::bigint as views, round(v.outlier_score, 1)::float8 as outlier_score,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       v.is_mine, v.is_photo\n  from public.videos v\n where v.collected_at is not null\n order by v.posted_at desc nulls last, v.id\n limit 1000",
+    "sql": "select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hook', 160) as hook,\n       v.views::bigint as views, round(v.outlier_score, 1)::float8 as outlier_score,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       v.is_mine, v.is_photo\n  from public.videos v\n where v.collected_at is not null and v.hidden_at is null\n order by v.posted_at desc nulls last, v.id\n limit 1000",
     "video": false
   }
 }

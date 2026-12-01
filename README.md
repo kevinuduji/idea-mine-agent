@@ -223,6 +223,10 @@ The Engine dashboard also runs as a normal website, so nothing depends on Claude
 - **Logging a post:** the "Log a new post" button calls `supabase/functions/log-post`, which starts the Post Mortem. Only this writes, so it alone asks for the Vault secret `app_log_post_key` (once per browser, kept in localStorage).
 - **Keeping it in sync:** `pages/engine` is the source. After changing it, run `python3 scripts/build_web.py` (rewrites `web/engine/index.html`, `vidreview.js` and `engine-data/queries.ts`), commit, and redeploy `engine-data` if a query changed. `web/engine/dash-shim.js` stands in for the Claude dashboard runtime and `theme.css` for its design tokens.
 
+### Favorites sync (Chrome extension)
+
+`extension/` is a Chrome extension that sends the TikToks Kevin **Favorites** or **Likes** to the Engine, read inside his own logged-in browser (his lists stay private and his login never leaves Chrome). It posts video ids to the `app-actions` Edge Function (app key `app_log_post_key`), which stores them in `my_saves`, queues them at priority 7 and starts a short Scout run. After collection, `scout/relevance.py` hides only obvious misses (lenient, via Claude Code on the subscription). Hidden videos (`videos.hidden_at`) drop out of the Engine lists and Idea Mine; the Engine's **Favorites** tab and Idea Mine's Delete button remove or restore them in both. Idea Mine adds new collected saves as videos each time it opens. Setup: `extension/README.md`.
+
 ### Metronome Idea Mine on the web
 
 `web/idea-mine` is the Idea Mine page on Vercel (project `metronome-idea-mine`), run outside Claude by `claude-shim.js`. Its data is a copy taken at export time: the Claude page's **Export for web** button saves every collection and image as one ZIP, and `python3 scripts/build_idea_mine.py idea-mine-export.zip` turns it into `data.json` and `_blob/`. Edits made on the web copy are kept in that browser only. Uploads and Claude-written ideas are off there.

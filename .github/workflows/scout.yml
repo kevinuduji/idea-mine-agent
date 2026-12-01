@@ -83,6 +83,9 @@ jobs:
       - name: Candidate flags
         if: ${{ !cancelled() }}
         run: python -m scout.flags --trigger "${{ github.event_name }}"
+      - name: Saved-video relevance (lenient; hides only obvious misses from Favorites/Liked)
+        if: ${{ !cancelled() }}
+        run: python -m scout.relevance --trigger "${{ github.event_name }}"
       - name: Analyst (flag ranking; weekly, flags and analyze runs only)
         if: ${{ !cancelled() }}
         run: python -m scout.analyst --trigger "${{ github.event_name }}"
