@@ -7,6 +7,9 @@
 //        The Remove / Restore buttons in the Engine and Idea Mine.
 //   POST {"action": "star", "video": "<id or link>", "starred": true | false}
 //        The Star button in the Engine's video viewer.
+//   POST {"action": "watch", "kind": "creator" | "hashtag" | "keyword" | "video", "value": "..."}
+//   POST {"action": "unwatch", "id": <watchlist id>}
+//        "Teach Scout what you like" on the Engine's Overview.
 // Deployed with verify_jwt = false, because the key above is the auth. Answers CORS so pages and the extension can call it.
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts'
 import postgres from 'npm:postgres@3.4.5'
@@ -67,7 +70,15 @@ Deno.serve(async (req) => {
       const [row] = await sql`select private.app_star_video(${String(body.video ?? '')}::text, ${body.starred !== false}::boolean) as r`
       return reply(row?.r ?? {})
     }
-    return reply({ error: 'action must be import_saves, hide or star' }, 400)
+    if (body?.action === 'watch') {
+      const [row] = await sql`select private.app_watch(${String(body.kind ?? '')}::text, ${String(body.value ?? '')}::text) as r`
+      return reply(row?.r ?? {})
+    }
+    if (body?.action === 'unwatch') {
+      const [row] = await sql`select private.app_unwatch(${Number(body.id)}::bigint) as r`
+      return reply(row?.r ?? {})
+    }
+    return reply({ error: 'action must be import_saves, hide, star, watch or unwatch' }, 400)
   } catch (err) {
     // deno-lint-ignore no-explicit-any
     return reply({ error: (err as any)?.message ?? String(err) }, 400)

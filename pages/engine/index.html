@@ -36,6 +36,32 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 .ime-sv-thumb { width: 100%; aspect-ratio: 9 / 16; max-height: 220px; object-fit: cover; border-radius: var(--cds-radius); background: var(--color-border-line); }
 .ime-card.is-hidden { opacity: 0.6; }
 .ime-present .ime-private { display: none !important; }
+.ime-teach { display: grid; gap: var(--cds-gap-lg); padding: var(--cds-pad-lg) calc(var(--cds-pad-lg) * 1.25); background: var(--color-panel); border: 2px solid var(--color-fg); border-radius: calc(var(--cds-radius) * 2); }
+.ime-teach-head h2 { margin: 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: calc(var(--cds-font-size-title) * 1.15); line-height: 1.15; }
+.ime-teach-head p { margin: var(--cds-gap-xs) 0 0; color: var(--color-fg-muted); max-width: 70ch; line-height: 1.5; }
+.ime-teach-form { display: grid; gap: var(--cds-gap-sm); }
+.ime-seg { display: inline-flex; justify-self: start; padding: 3px; gap: 2px; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 999px; }
+.ime-seg button { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 14px; border: 0; border-radius: 999px; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.ime-seg button[aria-checked="true"] { background: var(--color-fg); color: var(--color-bg); font-weight: var(--cds-font-weight-medium); }
+.ime-seg button:focus-visible, .ime-cta:focus-visible, .ime-teach-input:focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+.ime-teach-row { display: flex; gap: var(--cds-gap-sm); }
+.ime-teach-input { flex: 1; min-width: 0; font: inherit; font-size: var(--cds-font-size-body); padding: 12px 14px; color: var(--color-fg); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+.ime-cta { font: inherit; font-weight: var(--cds-font-weight-medium); padding: 0 26px; border: 0; border-radius: var(--cds-radius); background: var(--color-fg); color: var(--color-bg); cursor: pointer; }
+.ime-cta[disabled] { opacity: 0.5; cursor: progress; }
+.ime-teach-msg { margin: 0; min-height: 1.2em; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ime-teach-msg[data-tone="bad"] { color: var(--color-bad, #c0392b); }
+.ime-teach-msg[data-tone="ok"] { color: var(--color-ok); }
+.ime-watch { display: grid; gap: var(--cds-gap-md); }
+.ime-watch-group h3 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.ime-chips { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); }
+.ime-chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 4px 4px 12px; font-size: var(--cds-font-size-caption); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 999px; }
+.ime-chip a { color: var(--color-fg); text-decoration: none; }
+.ime-chip a:hover { text-decoration: underline; }
+.ime-chip-w { color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.ime-chip-w.is-up { color: var(--color-ok); }
+.ime-chip-x { font: inherit; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
+.ime-chip-x:hover, .ime-chip-x:focus-visible { background: var(--color-border-line); color: var(--color-fg); }
+@media (max-width: 560px) { .ime-teach-row { flex-direction: column; } .ime-cta { padding: 12px; } .ime-seg { justify-self: stretch; } .ime-seg button { flex: 1; padding: 6px 8px; } }
 .ime-card-top { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); align-items: baseline; }
 .ime-card a, .ime-table a, .ime-list a, .ime-dumb a { color: var(--color-fg); text-decoration: none; overflow-wrap: anywhere; }
 .ime-card a { font-weight: var(--cds-font-weight-medium); }
@@ -223,6 +249,26 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
   </header>
 
   <div class="ime-panel" id="tab-overview" role="tabpanel" aria-labelledby="tabbtn-overview" tabindex="-1">
+  <section class="ime-teach" id="teach" aria-labelledby="teach-h">
+    <div class="ime-teach-head">
+      <h2 id="teach-h">Teach Scout what you like</h2>
+      <p>Add a creator, hashtag or keyword and Scout collects its best videos every Monday, starting with a run right now. Paste a single video to collect just that one.</p>
+    </div>
+    <form class="ime-teach-form" id="teach-form" autocomplete="off">
+      <div class="ime-seg" role="radiogroup" aria-label="What are you adding?">
+        <button type="button" role="radio" aria-checked="true" data-kind="creator">Creator</button>
+        <button type="button" role="radio" aria-checked="false" data-kind="hashtag">Hashtag</button>
+        <button type="button" role="radio" aria-checked="false" data-kind="keyword">Keyword</button>
+        <button type="button" role="radio" aria-checked="false" data-kind="video">Video</button>
+      </div>
+      <div class="ime-teach-row">
+        <input class="ime-teach-input" id="teach-value" type="text" placeholder="@handle or profile link" aria-label="Creator, hashtag, keyword or video link" required>
+        <button type="submit" class="ime-cta" id="teach-add">Add</button>
+      </div>
+      <p class="ime-teach-msg" id="teach-msg" role="status" aria-live="polite"></p>
+    </form>
+    <div class="ime-watch" id="watch-list" data-draw="watch_list" data-source="watchlist"></div>
+  </section>
     <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with 100K+ views from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
   <div class="ime-tiles" id="tiles">
     <div class="ime-tile" id="tile-videos">
@@ -892,6 +938,118 @@ dash.draw('postmortem_empty', () => {
   const empty = d.status === 'ok' && d.data.length === 0;
   for (const p of document.querySelectorAll('#postmortem-empty')) p.hidden = !empty;
 });
+</script>
+<script>
+// Teach Scout what you like: add a creator, hashtag, keyword or single video, and see / remove what Scout watches.
+// Writes go through the app-actions Edge Function with the same app key as Log a new post (kept in this browser).
+(() => {
+  const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/app-actions';
+  const KEY = 'ime.appLogPostKey';
+  const HINT = { creator: '@handle or profile link', hashtag: '#hashtag or tag link', keyword: 'A search phrase, like "study routine"',
+                 video: 'https://www.tiktok.com/@creator/video/…' };
+  const LABEL = { creator: 'Creators', hashtag: 'Hashtags', keyword: 'Keywords' };
+  const form = document.getElementById('teach-form');
+  if (!form) return;
+  const input = document.getElementById('teach-value'), addBtn = document.getElementById('teach-add');
+  const msg = document.getElementById('teach-msg');
+  const radios = [...form.querySelectorAll('[data-kind]')];
+  let kind = 'creator';
+  const removed = new Set();
+  const say = (t, tone) => { msg.textContent = t; msg.dataset.tone = tone || ''; };
+  const pick = (k) => {
+    kind = k;
+    for (const r of radios) { const on = r.dataset.kind === k; r.setAttribute('aria-checked', String(on)); r.tabIndex = on ? 0 : -1; }
+    input.placeholder = HINT[k];
+  };
+  radios.forEach((r, i) => {
+    r.addEventListener('click', () => { pick(r.dataset.kind); input.focus(); });
+    r.addEventListener('keydown', (ev) => {
+      const d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
+      if (!d) return;
+      ev.preventDefault();
+      const n = radios[(i + d + radios.length) % radios.length];
+      pick(n.dataset.kind); n.focus();
+    });
+  });
+  pick('creator');
+  // pasting a link or typing # / @ switches the type for you
+  input.addEventListener('input', () => {
+    const v = input.value.trim();
+    if (/tiktok\.com\/@[^/]+\/(video|photo)\//i.test(v)) pick('video');
+    else if (/tiktok\.com\/tag\//i.test(v) || v.startsWith('#')) pick('hashtag');
+    else if (/tiktok\.com\/@/i.test(v) || v.startsWith('@')) pick('creator');
+  });
+  const appKey = () => {
+    let k = ''; try { k = localStorage.getItem(KEY) || ''; } catch (e) {}
+    if (!k) {
+      k = (window.prompt('App key (Supabase Vault: app_log_post_key), saved in this browser only') || '').trim();
+      if (k) try { localStorage.setItem(KEY, k); } catch (e) {}
+    }
+    return k;
+  };
+  async function call(body) {
+    const k = appKey();
+    if (!k) throw new Error('An app key is needed to change what Scout watches.');
+    const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json', 'x-app-key': k }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { try { localStorage.removeItem(KEY); } catch (e) {} throw new Error('That app key was not accepted.'); }
+    if (!r.ok) throw new Error(j.error || 'Something went wrong (' + r.status + ').');
+    return j;
+  }
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const value = input.value.trim();
+    if (!value) return;
+    addBtn.disabled = true; say('Adding…');
+    try {
+      const j = await call({ action: 'watch', kind, value });
+      const name = kind === 'creator' ? '@' + j.target : kind === 'hashtag' ? '#' + j.target : kind === 'keyword' ? '"' + j.target + '"' : 'That video';
+      say(kind === 'video'
+        ? name + ' is queued. It shows up in Library in about 3 to 10 minutes.'
+        : name + ' is on your watchlist. ' + (j.run_started ? 'A Scout run started; its first videos land in about 3 to 10 minutes.' : 'Its first videos come with the next run.'), 'ok');
+      input.value = '';
+      if (kind !== 'video') removed.delete(kind + ':' + j.target);
+      if (window.dash && dash.reload) dash.reload();
+    } catch (e) { say(e.message, 'bad'); }
+    finally { addBtn.disabled = false; }
+  });
+
+  dash.draw('watch_list', (host) => {
+    const d = dash.data('watchlist');
+    const N = window.ime;
+    host.replaceChildren();
+    if (N.bad(d.status)) return N.failed(host);
+    if (d.status !== 'ok') return;
+    const rows = d.data.filter((r) => !removed.has(r.kind + ':' + r.value));
+    if (!rows.length) return host.append(N.el('p', 'ime-empty', 'Nothing on your watchlist yet. Add a creator above to start.'));
+    for (const k of ['creator', 'hashtag', 'keyword']) {
+      const group = rows.filter((r) => r.kind === k);
+      if (!group.length) continue;
+      const g = N.el('div', 'ime-watch-group');
+      g.append(N.el('h3', null, LABEL[k] + ' (' + group.length + ')'));
+      const chips = N.el('div', 'ime-chips');
+      for (const r of group) {
+        const chip = N.el('span', 'ime-chip');
+        const text = k === 'creator' ? '@' + r.value : k === 'hashtag' ? '#' + r.value : r.value;
+        const href = k === 'creator' ? 'https://www.tiktok.com/@' + r.value : k === 'hashtag' ? 'https://www.tiktok.com/tag/' + encodeURIComponent(r.value)
+                   : 'https://www.tiktok.com/search/video?q=' + encodeURIComponent(r.value);
+        const a = N.el('a', null, text); a.href = href; a.target = '_blank'; a.rel = 'noopener';
+        const w = N.el('span', 'ime-chip-w' + (r.weight > 1 ? ' is-up' : ''), r.per_run + '/wk' + (r.found ? ' · ' + r.found + ' found' : ''));
+        w.title = 'Weight ' + r.weight + ' from your ratings (' + r.liked + ' liked, ' + r.disliked + ' disliked). Scout takes up to ' + r.per_run + ' new videos from it each Monday.';
+        const x = N.el('button', 'ime-chip-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Stop watching ' + text);
+        x.addEventListener('click', async () => {
+          x.disabled = true;
+          try { await call({ action: 'unwatch', id: r.id }); removed.add(r.kind + ':' + r.value); say('Stopped watching ' + text + '.', 'ok'); dash.draw('watch_list'); }
+          catch (e) { say(e.message, 'bad'); x.disabled = false; }
+        });
+        chip.append(a, w, x);
+        chips.append(chip);
+      }
+      g.append(chips);
+      host.append(g);
+    }
+  });
+})();
 </script>
 <script>
 // Favorites: saved TikToks with Remove / Restore. Hiding goes through the app-actions Edge Function with the same
