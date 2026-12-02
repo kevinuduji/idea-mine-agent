@@ -1,0 +1,16 @@
+{
+  "title": "What Scout watches",
+  "description": "Kevin's active watchlist: creators, hashtags and keywords Scout collects from each Monday, with each one's weight (from his ratings) and how many videos it found.",
+  "source": {
+    "kind": "call",
+    "connector": "Supabase",
+    "tool": "execute_sql",
+    "args": {
+      "project_id": "vqcumbutmfeyealildby",
+      "query": "select w.id, w.kind, w.value, w.format, round(w.weight, 2)::float8 as weight,\n       s.effective_per_run::int as per_run, s.videos_found::int as found, s.liked::int as liked,\n       s.disliked::int as disliked,\n       to_char(w.last_scouted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as last_scouted_at,\n       to_char(w.added_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as added_at\n  from public.watchlist w\n  join public.watchlist_scores s on s.id = w.id\n where w.active\n order by case w.kind when 'creator' then 0 when 'hashtag' then 1 else 2 end, w.added_at desc"
+    }
+  },
+  "langs": {
+    "query": "sql"
+  }
+}

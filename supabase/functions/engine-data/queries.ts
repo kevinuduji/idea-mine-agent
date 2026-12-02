@@ -43,5 +43,9 @@ export const QUERIES: Record<string, { sql: string; video: boolean }> = {
   "videos": {
     "sql": "select v.id, v.creator, left(v.title, 140) as caption, left(v.breakdown ->> 'hook', 160) as hook,\n       v.views::bigint as views, round(v.outlier_score, 1)::float8 as outlier_score,\n       to_char(v.posted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as posted_at,\n       v.is_mine, v.is_photo, v.starred_at is not null as starred\n  from public.videos v\n where v.collected_at is not null and v.hidden_at is null and (v.views >= 100000 or v.is_mine)\n order by v.posted_at desc nulls last, v.id\n limit 1000",
     "video": false
+  },
+  "watchlist": {
+    "sql": "select w.id, w.kind, w.value, w.format, round(w.weight, 2)::float8 as weight,\n       s.effective_per_run::int as per_run, s.videos_found::int as found, s.liked::int as liked,\n       s.disliked::int as disliked,\n       to_char(w.last_scouted_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as last_scouted_at,\n       to_char(w.added_at at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"') as added_at\n  from public.watchlist w\n  join public.watchlist_scores s on s.id = w.id\n where w.active\n order by case w.kind when 'creator' then 0 when 'hashtag' then 1 else 2 end, w.added_at desc",
+    "video": false
   }
 }
