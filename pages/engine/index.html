@@ -61,7 +61,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 .ime-chip-w.is-up { color: var(--color-ok); }
 .ime-chip-x { font: inherit; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
 .ime-chip-x:hover, .ime-chip-x:focus-visible { background: var(--color-border-line); color: var(--color-fg); }
-.ime-queue:empty { display: none; }
+.ime-q-empty { margin: 0; padding: 10px 12px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); background: var(--color-bg); border: 1px dashed var(--color-border-line); border-radius: var(--cds-radius); }
 .ime-queue { display: grid; gap: var(--cds-gap-xs); }
 .ime-queue h3 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 8px; }
 .ime-q-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-ok); animation: ime-pulse 1.2s ease-in-out infinite; }
@@ -1111,15 +1111,19 @@ window.imeQueue = (() => {
     const d = dash.data('live_queue');
     const N = window.ime;
     host.replaceChildren();
-    if (!d || d.status !== 'ok') return;
+    const head = (text, live) => {
+      const h = N.el('h3');
+      if (live) h.append(N.el('span', 'ime-q-dot'));
+      h.append(document.createTextNode(text));
+      host.append(h);
+    };
+    if (!d || d.status === 'loading' || d.status === 'missing') { head('Live queue'); return host.append(N.el('p', 'ime-q-empty', 'Loading…')); }
+    if (d.status !== 'ok') { head('Live queue'); return host.append(N.el('p', 'ime-q-empty', 'The live queue is not available right now. Press Refresh to try again.')); }
     const drift = (Date.now() - (d.at || t0)) / 1000;   // seconds since this snapshot was read
     const rows = d.data.filter((r) => active(r) || r.age_s < KEEP_DONE_S);
-    if (!rows.length) return;
+    if (!rows.length) { head('Live queue · nothing in progress'); return host.append(N.el('p', 'ime-q-empty', 'Nothing in the queue. Add a video above and follow it here as Scout collects it.')); }
     const moving = rows.filter(active).length;
-    const h = N.el('h3');
-    if (moving) h.append(N.el('span', 'ime-q-dot'));
-    h.append(document.createTextNode('Live queue · ' + (moving ? moving + ' in progress' : 'all caught up')));
-    host.append(h);
+    head('Live queue · ' + (moving ? moving + ' in progress' : 'all caught up'), moving > 0);
     for (const r of rows) {
       const age = r.age_s + (active(r) ? drift : 0);
       const s = step(r, age);
