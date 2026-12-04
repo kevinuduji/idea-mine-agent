@@ -61,6 +61,22 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
 .ime-chip-w.is-up { color: var(--color-ok); }
 .ime-chip-x { font: inherit; width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: var(--color-fg-muted); cursor: pointer; }
 .ime-chip-x:hover, .ime-chip-x:focus-visible { background: var(--color-border-line); color: var(--color-fg); }
+.ime-queue:empty { display: none; }
+.ime-queue { display: grid; gap: var(--cds-gap-xs); }
+.ime-queue h3 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; display: flex; align-items: center; gap: 8px; }
+.ime-q-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-ok); animation: ime-pulse 1.2s ease-in-out infinite; }
+@keyframes ime-pulse { 50% { opacity: 0.25; } }
+.ime-q-row { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: var(--cds-gap-sm); align-items: center; padding: 6px 10px 6px 6px; background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); font-size: var(--cds-font-size-caption); }
+.ime-q-thumb { width: 40px; height: 52px; border-radius: 6px; object-fit: cover; background: var(--color-border-line); display: grid; place-items: center; color: var(--color-fg-muted); }
+.ime-q-main { min-width: 0; display: grid; gap: 2px; }
+.ime-q-name { font-weight: var(--cds-font-weight-medium); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ime-q-step { color: var(--color-fg-muted); }
+.ime-q-row[data-state="done"] .ime-q-step { color: var(--color-ok); }
+.ime-q-row[data-state="bad"] .ime-q-step { color: var(--color-bad, #c0392b); }
+.ime-q-bar { height: 3px; border-radius: 2px; background: var(--color-border-line); overflow: hidden; margin-top: 2px; }
+.ime-q-bar i { display: block; height: 100%; background: var(--color-fg); transition: width 0.6s ease; }
+.ime-q-side { display: flex; align-items: center; gap: var(--cds-gap-sm); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ime-q-open { font: inherit; font-weight: var(--cds-font-weight-medium); padding: 4px 12px; border: 0; border-radius: 999px; background: var(--color-fg); color: var(--color-bg); cursor: pointer; }
 @media (max-width: 560px) { .ime-teach-row { flex-direction: column; } .ime-cta { padding: 12px; } .ime-seg { justify-self: stretch; } .ime-seg button { flex: 1; padding: 6px 8px; } }
 .ime-card-top { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); align-items: baseline; }
 .ime-card a, .ime-table a, .ime-list a, .ime-dumb a { color: var(--color-fg); text-decoration: none; overflow-wrap: anywhere; }
@@ -267,6 +283,7 @@ button.ime-link-out { cursor: pointer; font-family: inherit; }
       </div>
       <p class="ime-teach-msg" id="teach-msg" role="status" aria-live="polite"></p>
     </form>
+    <div class="ime-queue" id="live-queue" data-draw="live_queue" data-source="live_queue" aria-live="polite"></div>
     <div class="ime-watch" id="watch-list" data-draw="watch_list" data-source="watchlist"></div>
   </section>
     <p class="ime-lede" id="takeaway">Scout has <b data-draw="l_videos" data-source="pulse" data-field="videos_collected">—</b> videos with 100K+ views from <b data-draw="l_creators" data-source="pulse" data-field="creators">—</b> creators, and <b data-draw="l_outliers" data-source="pulse" data-field="outliers">—</b> of them got at least twice their creator's usual views. <span data-when="none">No flag separates outliers from flops yet</span><span data-when="one" hidden>One flag separates outliers from flops</span><span data-when="some" hidden><b data-draw="l_signals" data-source="pulse" data-field="flag_signals">—</b> flags separate outliers from flops</span><span data-draw="l_pick"></span>, and <b data-draw="l_supported" data-source="pulse" data-field="claims_supported">—</b> of <b data-draw="l_claims" data-source="pulse" data-field="claims">—</b> expert claims are supported so far.</p>
@@ -1005,11 +1022,12 @@ dash.draw('postmortem_empty', () => {
       const j = await call({ action: 'watch', kind, value });
       const name = kind === 'creator' ? '@' + j.target : kind === 'hashtag' ? '#' + j.target : kind === 'keyword' ? '"' + j.target + '"' : 'That video';
       say(kind === 'video'
-        ? name + ' is queued. It shows up in Library in about 3 to 10 minutes.'
-        : name + ' is on your watchlist. ' + (j.run_started ? 'A Scout run started; its first videos land in about 3 to 10 minutes.' : 'Its first videos come with the next run.'), 'ok');
+        ? name + (j.already_collected ? ' is already in Library; refreshing it now.' : ' is queued. Follow it in the live queue below; it usually lands in about a minute.')
+        : name + ' is on your watchlist. ' + (j.run_started ? 'A Scout run started; follow it in the live queue below.' : 'Its first videos come with the next run.'), 'ok');
       input.value = '';
       if (kind !== 'video') removed.delete(kind + ':' + j.target);
       if (window.dash && dash.reload) dash.reload();
+      if (window.imeQueue) window.imeQueue.watch();
     } catch (e) { say(e.message, 'bad'); }
     finally { addBtn.disabled = false; }
   });
@@ -1049,6 +1067,108 @@ dash.draw('postmortem_empty', () => {
       host.append(g);
     }
   });
+})();
+</script>
+<script>
+// Live queue: what you asked Scout to collect in the last few hours, polled every few seconds while anything is
+// still moving. When an item lands, the whole page reloads its data so Library and Overview show it right away.
+// Works on the web copy (dash.refresh comes from dash-shim.js); in Claude it shows the queue as of the last refresh.
+window.imeQueue = (() => {
+  const FAST = 3000, SLOW = 20000, KEEP_DONE_S = 30 * 60;
+  const KIND = { video: 'Video', profile: 'Creator', hashtag: 'Hashtag', search: 'Keyword' };
+  let timer = null, watchUntil = 0;
+  const seen = new Map();   // queue id -> 'done' once landed, so the page reloads once per item
+  const t0 = Date.now();
+  const active = (r) => r.status === 'pending' || r.status === 'running';
+  const clock = (s) => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const label = (r) => {
+    if (r.kind === 'video') {
+      if (r.creator) return '@' + r.creator + (r.caption ? ' · ' + r.caption : '');
+      const m = r.url.match(/@([^/?#]+)/);
+      return m ? '@' + m[1] : 'TikTok video';
+    }
+    const v = decodeURIComponent((r.url.match(/@([^/?#]+)|\/tag\/([^/?#]+)|[?&]q=([^&#]+)/) || []).slice(1).find(Boolean) || r.url);
+    return r.kind === 'profile' ? '@' + v : r.kind === 'hashtag' ? '#' + v : '"' + v + '"';
+  };
+  // a rough share of the usual ~60s path: start a runner (~35s), then collect
+  const step = (r, age) => {
+    if (r.status === 'failed') return { state: 'bad', text: 'Failed: ' + (r.last_error || 'unknown error').slice(0, 90), pct: 100 };
+    if (r.status === 'handled') {
+      if (r.kind === 'video') return r.collected ? { state: 'done', text: 'In Library' + (r.views ? ' · ' + window.ime.int(r.views) + ' views' : ''), pct: 100 }
+                                                 : { state: 'bad', text: 'Done, but TikTok returned nothing for it', pct: 100 };
+      return { state: 'done', text: 'Listed. Its best videos are queued below', pct: 100 };
+    }
+    if (r.status === 'running') {
+      const t = r.kind === 'video' ? (r.collected ? 'In Library, adding the transcript' : 'Collecting metadata, thumbnail and transcript')
+                                   : 'Listing its videos';
+      return { state: 'run', text: t, pct: r.collected ? 85 : Math.min(80, 45 + age / 2) };
+    }
+    if (r.run_status === 'running') return { state: 'wait', text: 'Scout is running; next in line', pct: Math.min(40, 10 + age / 2) };
+    if (age < 150) return { state: 'wait', text: 'Starting a Scout run on GitHub', pct: Math.min(35, age) };
+    return { state: 'wait', text: 'Waiting for a Scout run (on-demand limit or a run already going)', pct: 20 };
+  };
+  function draw(host) {
+    const d = dash.data('live_queue');
+    const N = window.ime;
+    host.replaceChildren();
+    if (!d || d.status !== 'ok') return;
+    const drift = (Date.now() - (d.at || t0)) / 1000;   // seconds since this snapshot was read
+    const rows = d.data.filter((r) => active(r) || r.age_s < KEEP_DONE_S);
+    if (!rows.length) return;
+    const moving = rows.filter(active).length;
+    const h = N.el('h3');
+    if (moving) h.append(N.el('span', 'ime-q-dot'));
+    h.append(document.createTextNode('Live queue · ' + (moving ? moving + ' in progress' : 'all caught up')));
+    host.append(h);
+    for (const r of rows) {
+      const age = r.age_s + (active(r) ? drift : 0);
+      const s = step(r, age);
+      const row = N.el('div', 'ime-q-row'); row.dataset.state = s.state;
+      let th;
+      if (r.thumb) { th = N.el('img', 'ime-q-thumb'); th.src = r.thumb; th.alt = ''; }
+      else th = N.el('div', 'ime-q-thumb', r.kind === 'video' ? '▶' : r.kind === 'hashtag' ? '#' : r.kind === 'search' ? '⌕' : '@');
+      const main = N.el('div', 'ime-q-main');
+      main.append(N.el('div', 'ime-q-name', KIND[r.kind] + ' · ' + (label(r) || r.url)), N.el('div', 'ime-q-step', s.text));
+      if (s.state !== 'done' && s.state !== 'bad') { const bar = N.el('div', 'ime-q-bar'); const i = N.el('i'); i.style.width = s.pct + '%'; bar.append(i); main.append(bar); }
+      const side = N.el('div', 'ime-q-side');
+      side.append(N.el('span', null, active(r) ? clock(age) : 'took ' + clock(r.wait_s)));
+      if (r.video_id && r.collected) {
+        const b = N.el('button', 'ime-q-open', 'Open'); b.type = 'button';
+        b.addEventListener('click', () => { if (window.imeTabs) window.imeTabs.show('library'); if (window.imeVid) window.imeVid.open(r.video_id, true); });
+        side.append(b);
+      }
+      row.append(th, main, side);
+      host.append(row);
+    }
+  }
+  function landed() {
+    const d = dash.data('live_queue');
+    if (!d || d.status !== 'ok') return false;
+    let fresh = false;
+    for (const r of d.data) {
+      const done = r.status === 'handled' || r.status === 'failed' || (r.kind === 'video' && r.collected);
+      const before = seen.get(r.id);
+      if (done && before === 'open') fresh = true;
+      seen.set(r.id, done ? 'done' : 'open');
+    }
+    return fresh;
+  }
+  async function tick() {
+    clearTimeout(timer);
+    if (!dash.refresh) return;
+    await dash.refresh('live_queue');
+    if (landed() && dash.reload) dash.reload();
+    const d = dash.data('live_queue');
+    const moving = d && d.status === 'ok' && d.data.some(active);
+    timer = setTimeout(tick, moving || Date.now() < watchUntil ? FAST : SLOW);
+  }
+  // after an Add: poll fast for 3 minutes even before the new row shows up
+  const watch = () => { watchUntil = Date.now() + 3 * 60_000; tick(); };
+  dash.draw('live_queue', draw);
+  // the elapsed clocks tick every second between polls
+  setInterval(() => { const d = dash.data('live_queue'); if (d && d.status === 'ok' && d.data.some(active)) dash.draw('live_queue'); }, 1000);
+  dash.onData(() => { if (!timer && dash.refresh) { landed(); timer = setTimeout(tick, FAST); } });
+  return { watch };
 })();
 </script>
 <script>
