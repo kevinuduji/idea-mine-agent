@@ -51,8 +51,10 @@ def median_views(entries):
     return (int(statistics.median(pool)), len(pool)) if pool else (None, 0)
 
 
-def collect_video(url, workdir, need_transcript=True):
-    """Metadata, transcript and thumbnail for one post. Store-agnostic so dry runs share it."""
+def collect_video(url, workdir, need_transcript=True, on_meta=None):
+    """Metadata, transcript and thumbnail for one post. Store-agnostic so dry runs share it.
+    on_meta(row, thumb), if given, gets the metadata and cover as soon as they are in, before the transcript,
+    so an on-demand video can show up in Library while Whisper is still running."""
     item, _ = tiktok.fetch_video(url)
     row, cover_url, subtitle_infos = tiktok.parse_item(item)
     thumb, media = None, None
@@ -62,6 +64,11 @@ def collect_video(url, workdir, need_transcript=True):
                 thumb = tiktok.thumbnail_from_url(cover_url)
             except Exception as e:  # noqa: BLE001
                 log(f"   cover failed ({str(e)[:80]}); using a frame instead")
+        if need_transcript and on_meta:
+            try:
+                on_meta({**row, "collected_at": now(), "metrics_at": now()}, thumb)
+            except Exception as e:  # noqa: BLE001
+                log(f"   early save skipped ({str(e)[:80]})")
         if need_transcript:
             segs, _ = tiktok.fetch_captions(subtitle_infos)
             source = "tiktok_captions" if segs else "none"
@@ -347,8 +354,23 @@ class Scout:
                 log(f"[{i + 1}/{len(claimed)}] {q['url']}")
                 try:
                     known = tiktok.video_id(q["url"]) in has_transcript
-                    row, thumb = collect_video(q["url"], tmp, need_transcript=not known)
-                    if thumb:
+                    early = {}
+
+                    def save_meta(meta, cover):
+                        # on-demand only: Library shows the video before its transcript is done
+                        if (q.get("priority") or 0) < 10:
+                            return
+                        if cover:
+                            meta["thumb_path"] = early["thumb_path"] = self.db.upload(
+                                config.THUMB_BUCKET, f"tiktok/{meta['id']}.webp", cover, "image/webp")
+                        meta["flags_rule_v"] = None
+                        self.db.upsert("videos", [meta], on_conflict="id")
+                        log("   in Library (metadata + thumbnail); transcript next")
+
+                    row, thumb = collect_video(q["url"], tmp, need_transcript=not known, on_meta=save_meta)
+                    if early.get("thumb_path"):
+                        row["thumb_path"] = early["thumb_path"]
+                    elif thumb:
                         row["thumb_path"] = self.db.upload(config.THUMB_BUCKET, f"tiktok/{row['id']}.webp",
                                                            thumb, "image/webp")
                     row["flags_rule_v"] = None   # metadata may be new (post time, length): recompute the rule flags

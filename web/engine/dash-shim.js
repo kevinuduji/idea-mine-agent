@@ -3,7 +3,7 @@
 // each dataset from the public engine-data Edge Function instead of Claude's Supabase connector.
 (() => {
   const ENDPOINT = 'https://vqcumbutmfeyealildby.supabase.co/functions/v1/engine-data';
-  const BASE = ['pulse', 'outliers', 'videos', 'flags', 'claims', 'reading', 'my_videos', 'my_posts', 'saves', 'watchlist'];
+  const BASE = ['pulse', 'outliers', 'videos', 'flags', 'claims', 'reading', 'my_videos', 'my_posts', 'saves', 'watchlist', 'live_queue'];
   const BY_VIDEO = ['video', 'video_flags'];
 
   const store = {};
@@ -49,7 +49,7 @@
       const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
-      store[name] = { status: 'ok', data: j.rows || [] };
+      store[name] = { status: 'ok', data: j.rows || [], at: Date.now() };
     } catch (e) {
       console.error('load ' + name, e);
       store[name] = { status: 'error', data: [], error: String(e.message || e) };
@@ -80,6 +80,7 @@
     },
     onData(fn) { listeners.push(fn); redraw(); },
     reload: loadAll,
+    refresh: load,   // one dataset, e.g. the live queue while it polls
   };
 
   document.addEventListener('DOMContentLoaded', () => {
